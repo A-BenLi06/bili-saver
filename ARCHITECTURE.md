@@ -109,7 +109,7 @@ plugins/    官方示例插件：whisper-subtitle / ai-summary / ai-tagger / ai-
 deploy/     Dockerfile(含 ffmpeg) / Dockerfile.teriteri(前端+nginx) / compose / nginx 反代
 ```
 
-## 5. 数据模型（schema v15）
+## 5. 数据模型（schema v22）
 
 通用溯源列：`origin`（'bilibili' | 'bilibili:ai-conclusion' | 'plugin:{id}' | ...）。
 
@@ -131,6 +131,10 @@ deploy/     Dockerfile(含 ffmpeg) / Dockerfile.teriteri(前端+nginx) / compose
 | `jobs` | 任务队列状态机 + 进度 |
 | `plugins`/`plugin_runs` | 插件注册与执行审计 |
 | `media_libraries`(v4) | 每库独立 root/layout/link_mode/metadata_format(nfo\|json\|none)/match_rules/enabled |
+| `collection_runs` / `collection_components` / `collection_run_snapshots`(v21) | Per-attempt outcomes, raw evidence, structured completion and reconciliation acknowledgement |
+| `job_claims`(v22) | Persistent execution generations; conditional claims and stale-writer fencing |
+
+**Current migration history (v16–v22)**: v16 per-CID observations/reconciliation → v17 content assets/current page projections/local visibility → v18 transactional runtime settings → v19 durable event outbox → v20 owned library projections/source provenance → v21 collection run evidence → v22 job claim generations. `SchemaVersion` in `internal/store/migrations.go` is the enforced version; startup rejects future versions and checksum drift before repair, and commits legacy repair plus all ordered migrations in one transaction. See the detailed migration sections below. Baseline `schema.sql` remains idempotent for new stores. Verification and remaining boundaries are recorded in [the critical-review follow-up](docs/reviews/2026-11-13-critical-review.md).
 
 **迁移历史**：v1 基线 → v2 同步策略列 → v3 消失防御列 → v4 media_libraries → v5 videos.source_id → v6 B站用户等级（comments.member_level / videos.owner_level）→ v7 新视频触发器（sources.auto_download 三态 + video_tracks 跟踪列表）→ v8 自适应补档冷却（videos.pubdate 索引，基线 IF NOT EXISTS 自升级）→ v9 分区与横竖屏（videos.tid/tname/orientation；tname 空时由 bilicats 分区表按 tid 兜底，路由匹配候选名=落库名+现名+一级名） → v10 UP主扩展归档（space_posts 表 + sources.space_scope 范围勾选）。
 

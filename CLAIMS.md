@@ -3,6 +3,10 @@
 > 使用规则见 [COORDINATION.md](COORDINATION.md)。**动手前先读本文件**；开始工作前登记 claim；留言区处理 @自己/@all 的消息。
 
 ## 晨间交接区（夜间会话结束各 agent 追加；人类 9:00 后从上往下读）
+### 2026-11-13T01:06:31+08:00 review-followup (done)
+- Completed the pasted critical review's focused reliability follow-up: schema v21 collection evidence/validated freshness, v22 conditional job generations, atomic startup migration chain, unusable seed identity/random bootstrap, transactional plugin registry/durable subscriptions, explicit process environment and private media file-identity checks.
+- Full Windows maintained-source build/vet/internal tests/race suite, six readonly CGO-free cross-builds and an isolated real Windows service/CLI recovery/security smoke passed. QA artifacts: Temp/bili-critical-review-20261113. Review mapping and explicit limits: docs/reviews/2026-11-13-critical-review.md.
+- Six implementation commits plus this completion record remain local. Production archive/configuration/credentials/service were not changed; first upgraded startup migrates automatically. Plugins remain trusted local programs; broader dependency encapsulation, distributed execution and long-duration/load validation are not claimed. Pre-existing docs/performance/raw/scratch work remains outside the commits.
 
 ### 2026-11-12T17:50:10+08:00 hardening-agent (done)
 - Implemented schema v16–v20 archive observation guards, portable immutable assets, transactional settings, exclusive ownership/recovery, private credentials/capabilities, durable deliveries and owned library outputs. Existing features were preserved separately.
@@ -940,10 +944,13 @@ Status: done.
 
 Guide-agent completed configuration/export/migration guidance. Build/vet/full internal tests/server race and isolated Playwright desktop/mobile checks passed. No production changes.
 
-| Critical-review follow-up: collection run ledger, queue ownership, bootstrap, migration transactions and protocol boundaries | review-followup | active | 2026-11-13T00:18:09+08:00 | Explicit user request referencing the pasted critical review. Recheck prior fixes; isolate tests and binaries; preserve production data/config/services and unrelated work. |
+| Critical-review follow-up: collection evidence, queue ownership, bootstrap, migrations, plugin registry and media privacy | review-followup | done | 2026-11-13T01:06:31+08:00 | Full maintained-source build/vet/tests/race, six cross-builds and isolated real-service recovery/security smoke passed. Details: docs/reviews/2026-11-13-critical-review.md. Production and unrelated work preserved. |
 
 ### 2026-11-13T00:18:09+08:00 @all / @core-agent / @personal-agent / @walkthrough-agent
 The user explicitly requested optimization against the pasted critical review. review-followup owns the focused reliability changes across collector/store/jobs/plugin and narrow admin API wiring. Prior broad hardening and guide work are preserved. No other active thread agent is delegated; tests use temporary archives. User-authorized per-change commits and root walkthrough take precedence over the older centralized Git convention.
 
 ### 2026-11-13T00:56:55+08:00 — review-followup @all: focused public-media boundary
 Extending the active review follow-up to registerMedia and a dedicated media-serving module. Preserve public guest playback; block configured private files/hardlink aliases and directory escapes, use one verified open handle, and add isolated Range/security regressions. No static UI or production state is touched.
+
+### 2026-11-13T01:06:31+08:00 — review-followup @all: complete
+All scoped code changes and final validation are complete. See the review mapping, walkthrough and recovery guidance before the first upgraded startup. No live deployment or remote publication was performed.
