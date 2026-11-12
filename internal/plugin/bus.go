@@ -66,6 +66,7 @@ type Writer interface {
 
 // PluginRowStore 提供插件注册表读写。
 type PluginStore interface {
+	SyncPluginRegistry([]*store.PluginRow) error
 	UpsertPlugin(p *store.PluginRow) error
 	ListPlugins() ([]*store.PluginRow, error)
 	SetPluginEnabled(id string, enabled bool) error
@@ -81,6 +82,7 @@ type Bus struct {
 	writer       Writer
 	dir          string
 	log          *slog.Logger
+	reloadMu     sync.Mutex
 	mu           sync.RWMutex
 	manifest     map[string]*Manifest
 	ctx          Context
@@ -99,25 +101,28 @@ func NewBus(st PluginStore, writer Writer, dir string, log *slog.Logger, ctx Con
 
 // Reload 重新扫描插件目录并同步注册表。
 func (b *Bus) Reload() error {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
 	ms, errs := LoadAll(b.dir)
-	for _, e := range errs {
-		b.log.Warn("插件清单加载失败", "err", e)
+	if len(errs) > 0 {
+		return errors.Join(errs...)
 	}
-	now := store.Now()
+	rows := make([]*store.PluginRow, 0, len(ms))
+	next := map[string]*Manifest{}
+	for _, m := range ms {
+		body, err := json.Marshal(m)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, &store.PluginRow{ID: m.ID, Version: m.Version, Enabled: true, ManifestJSON: string(body), ConfigJSON: "{}"})
+		next[m.ID] = m
+	}
+	if err := b.st.SyncPluginRegistry(rows); err != nil {
+		return fmt.Errorf("persist plugin registry: %w", err)
+	}
 	b.mu.Lock()
-	b.manifest = map[string]*Manifest{}
-	for _, m := range ms {
-		b.manifest[m.ID] = m
-	}
+	b.manifest = next
 	b.mu.Unlock()
-	for _, m := range ms {
-		mb, _ := json.Marshal(m)
-		_ = b.st.UpsertPlugin(&store.PluginRow{
-			ID: m.ID, Version: m.Version, Enabled: true,
-			ManifestJSON: string(mb), ConfigJSON: "{}",
-		})
-	}
-	_ = now
 	return nil
 }
 
@@ -138,10 +143,13 @@ func (b *Bus) Emit(event string, payload map[string]any) {
 	}
 	// 每个事件一次读取，同时获取启用状态与配置，避免每个插件重复扫表。
 	rowsByID := map[string]*store.PluginRow{}
-	if rows, err := b.st.ListPlugins(); err == nil {
-		for _, r := range rows {
-			rowsByID[r.ID] = r
-		}
+	rows, err := b.st.ListPlugins()
+	if err != nil {
+		b.log.Error("cannot read plugin registry", "event", event, "err", err)
+		return
+	}
+	for _, r := range rows {
+		rowsByID[r.ID] = r
 	}
 	var wg sync.WaitGroup
 	for _, m := range targets {
@@ -217,7 +225,9 @@ func (b *Bus) runPlugin(m *Manifest, event string, payload map[string]any, cfg m
 	} else {
 		pr.Ok = true
 	}
-	_ = b.st.AddPluginRun(pr)
+	if err := b.st.AddPluginRun(pr); err != nil {
+		b.log.Error("cannot persist plugin audit", "plugin", m.ID, "event", event, "err", err)
+	}
 }
 
 func mergeConfig(defaults map[string]any, persistedJSON string) map[string]any {
@@ -242,11 +252,7 @@ func (b *Bus) execPlugin(m *Manifest, event string, payload map[string]any, cfg 
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = filepath.Join(b.dir, m.ID)
 	// The line-JSON protocol is UTF-8, including Python redirected stdout on Windows.
-	env := append(os.Environ(), "PYTHONIOENCODING=utf-8")
-	for k, v := range m.Env {
-		env = append(env, k+"="+v)
-	}
-	cmd.Env = env
+	cmd.Env = m.processEnvironment()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -278,6 +284,13 @@ func (b *Bus) execPlugin(m *Manifest, event string, payload map[string]any, cfg 
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 32*1024), 64*1024*1024)
 	var opErrors []error
+	opFailureCount := 0
+	recordFailure := func(err error) {
+		opFailureCount++
+		if len(opErrors) < 8 {
+			opErrors = append(opErrors, err)
+		}
+	}
 	opIndex := 0
 	for sc.Scan() {
 		opIndex++
@@ -287,16 +300,20 @@ func (b *Bus) execPlugin(m *Manifest, event string, payload map[string]any, cfg 
 		}
 		var o op
 		if err := json.Unmarshal(line, &o); err != nil {
-			b.log.Warn("插件输出无法解析", "plugin", m.ID)
-			opErrors = append(opErrors, err)
+			if opFailureCount < 8 {
+				b.log.Warn("插件输出无法解析", "plugin", m.ID)
+			}
+			recordFailure(err)
 			continue
 		}
 		if len(delivery) > 0 {
 			ctx = context.WithValue(ctx, deliveryContext{}, deliveryOperation{delivery[0], opIndex})
 		}
 		if err := b.applyOp(ctx, m, o); err != nil {
-			opErrors = append(opErrors, err)
-			b.log.Warn("插件 op 执行失败", "plugin", m.ID, "op", o.Op, "err", err)
+			recordFailure(err)
+			if opFailureCount <= 8 {
+				b.log.Warn("插件 op 执行失败", "plugin", m.ID, "op", o.Op, "err", err)
+			}
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -310,6 +327,9 @@ func (b *Bus) execPlugin(m *Manifest, event string, payload map[string]any, cfg 
 			return fmt.Errorf("插件超时（%ds）", m.TimeoutSec)
 		}
 		return waitErr
+	}
+	if opFailureCount > len(opErrors) {
+		opErrors = append(opErrors, fmt.Errorf("%d additional plugin protocol failures", opFailureCount-len(opErrors)))
 	}
 	return errors.Join(opErrors...)
 }

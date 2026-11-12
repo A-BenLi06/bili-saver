@@ -73,3 +73,27 @@ func TestDownloadAndEventFailureRollBackTogether(t *testing.T) {
 		t.Fatal("visible state committed without event")
 	}
 }
+
+func TestLegacyManifestSubscriptionsSurviveUpgrade(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if err = st.UpsertPlugin(&PluginRow{ID: "legacy", Enabled: true, ManifestJSON: `{"ID":"legacy","Events":["video.downloaded"]}`, ConfigJSON: "{}"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.EnqueueEvent("video.downloaded", map[string]any{"bvid": "BVlegacy"}); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := st.PendingDeliveries(Now(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range pending {
+		if d.Target == "plugin:legacy" {
+			return
+		}
+	}
+	t.Fatal("legacy JSON casing lost the plugin subscription")
+}

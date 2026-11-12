@@ -201,7 +201,7 @@ axios `baseURL:/api`，包装 `{code,message,data}`，JWT（`localStorage.teri_t
 
 ## 9. 插件协议
 
-`data/plugins/<dir>/manifest.yaml`：id/version/entry/events/timeout_sec/config/env。事件写一行 JSON 到 stdin（含 payload+config+context.data_dir/api_base/token）；插件 stdout 每行一个 op：`save_summary|save_subtitle|save_tag|save_relation|save_embedding|log`。事件：video.archived/discovered/downloaded/gone、subtitle.missing、comments.resynced、daily.tick、search.query。核心侧异步派发（EmitAsync），短生命周期 CLI 退出前 `Bus.Wait()`。
+`data/plugins/<dir>/manifest.yaml`：id/version/entry/events/timeout_sec/config/env/pass_env。事件写一行 JSON 到 stdin（含 payload+config+context.data_dir/api_base/token）；插件 stdout 每行一个 op：`save_summary|save_subtitle|save_tag|save_relation|save_embedding|log`。事件：video.archived/discovered/downloaded/gone、subtitle.missing、comments.resynced、daily.tick、search.query。归档事件持久 outbox 投递；兼容直接派发使用 Emit/EmitAsync，短生命周期 CLI 退出前 `Bus.Wait()`。
 
 ## 10. 部署
 
@@ -295,7 +295,7 @@ Settings links to `/static/guide.html`, a configuration/export/migration guide. 
 
 ### Critical-review follow-up: transactional legacy repair and initialization
 
-Legacy idempotent repair runs through a transaction-scoped schema executor, including FTS and personal-source rebuilds. Versioned migrations retain their own checksummed transaction boundaries; failure never commits a partial version. Fresh stores reserve the admin identity with no usable password. The private vault persists random recovery credentials before initializing it. Only recognized legacy defaults are rotated on existing stores; custom passwords remain intact.
+Legacy idempotent repair runs through a transaction-scoped schema executor, including FTS and personal-source rebuilds. The checksummed version chain and legacy repair share one startup transaction; a later failure cannot leave earlier repair DDL committed. Fresh stores reserve the admin identity with no usable password. The private vault persists random recovery credentials before initializing it. Only recognized legacy defaults are rotated on existing stores; custom passwords remain intact.
 
 ### Schema v21 — Collection evidence and committed freshness
 
@@ -306,3 +306,9 @@ Metadata and its statistics sample commit together. Run completion, per-componen
 ### Schema v22 — Job execution ownership
 
 Queue recovery and its full ready snapshot share a transaction. Each queued→running transition conditionally claims one job and advances a persisted generation. Handler progress, requeue and terminal writes require that generation while the job is running. Lost ownership is a hard execution failure, not a transient retry. Duplicate ready entries skip execution. The manager's execution dependency is a small repository interface; process exclusivity still comes from archiveguard, so these generations do not imply multi-node leases. Execution remains at least once across crashes; terminal errors are retained and source/personal retry policies remain bounded.
+
+### Plugin registry and execution boundaries
+
+Validated manifest IDs must match their unique installation directory. Reload publishes a complete transactional registry snapshot before replacing the in-memory view; validation or persistence failure retains the previous snapshot, and removed plugins stop receiving new work. Existing enabled state and user configuration survive updates. Manifest JSON uses explicit lowercase fields, and outbox subscription lookup accepts the previous PascalCase representation. Historical events without recorded plugin targets are retained but are not retroactively delivered based on today's subscriptions.
+
+Process environments contain OS/interpreter essentials plus explicit `pass_env`/`env` entries. Ambient service/provider credentials are not passed automatically. This reduces accidental secret exposure, but trusted plugins retain OS-user file access. Protocol failures count as execution failures regardless of exit code, and retained error detail is bounded. Durable execution propagates audit-write failures for retry; successful append operations deduplicate on delivery ID/output position. External requests and changed plugin code still require idempotent plugin design.

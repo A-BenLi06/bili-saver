@@ -36,7 +36,7 @@ func enqueueEvent(tx *sql.Tx, event string, payload map[string]any) (int64, erro
 	if err = tx.QueryRow(`INSERT INTO archive_events(event,payload,created_at) VALUES(?,?,?) RETURNING id`, event, string(body), Now()).Scan(&id); err != nil {
 		return 0, err
 	}
-	if _, err = tx.Exec(`INSERT INTO event_deliveries(event_id,target,updated_at) SELECT ?, 'plugin:'||id,? FROM plugins WHERE enabled=1 AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(manifest_json) THEN json_extract(manifest_json,'$.events') ELSE '[]' END) WHERE value=? OR value='*')`, id, Now(), event); err != nil {
+	if _, err = tx.Exec(`INSERT INTO event_deliveries(event_id,target,updated_at) SELECT ?, 'plugin:'||id,? FROM plugins WHERE enabled=1 AND EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(manifest_json) THEN COALESCE(json_extract(manifest_json,'$.events'),json_extract(manifest_json,'$.Events')) ELSE '[]' END) WHERE value=? OR value='*')`, id, Now(), event); err != nil {
 		return 0, err
 	}
 	if event == "video.downloaded" || event == "video.archived" || event == "video.gone" {

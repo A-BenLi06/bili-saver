@@ -109,6 +109,7 @@ events: [video.downloaded]    # 事件：video.archived/discovered/downloaded/go
                               #       subtitle.missing, comments.resynced, daily.tick
 timeout_sec: 600
 config: {key: value}          # 以事件 JSON 里的 config 传入
+pass_env: []                  # Explicit parent environment names, e.g. HTTPS_PROXY
 ```
 
 核心把事件 JSON（含 `context.api_base/token`）写一行到插件 stdin；插件 stdout 每行回传一个 op：
@@ -122,7 +123,9 @@ config: {key: value}          # 以事件 JSON 里的 config 传入
 {"op": "log",            "params": {"msg": "..."}}
 ```
 
-**插件只能写 derived 层**——核心提供的 op 全部落到带 origin 的派生表/目录，无法触碰 B 站原始数据。
+The core op protocol writes only to the derived layer, with plugin origin attached. Process plugins are trusted local programs with the same OS file permissions as the service; install only trusted code. They inherit a minimal OS/interpreter environment. Forward required provider/proxy variables explicitly using `pass_env`, or set plugin-specific values in `env`; application credentials are not inherited automatically. Keep secrets out of committed manifests.
+
+Plugin IDs must match their directory names. Unknown manifest fields, invalid identities and incomplete registry scans fail reload while preserving the last valid snapshot. Registry updates are transactional and retain user configuration/enabled state. Invalid JSON or failed ops count as failed runs even when the program exits successfully; durable deliveries retain failures for retry and deduplicate successful append ops by delivery and output position. They do not promise exactly-once external API calls.
 
 ## 已知边界（诚实声明）
 

@@ -27,6 +27,14 @@ func runHelperPlugin() {
 	if err := dec.Decode(&ev); err != nil {
 		os.Exit(1)
 	}
+	switch os.Getenv("BILI_SAVER_TEST_PLUGIN_MODE") {
+	case "invalid-json":
+		os.Stdout.WriteString("invalid-json\n")
+		return
+	case "invalid-operation":
+		os.Stdout.WriteString("{\"op\":\"unsupported-op\",\"params\":{}}\n")
+		return
+	}
 	model := "test-model"
 	if configured, ok := ev.Config["model"].(string); ok {
 		model = configured
