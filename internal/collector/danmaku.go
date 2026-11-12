@@ -117,7 +117,7 @@ func (c *Collector) collectSubtitles(ctx context.Context, bvid string, aid, cid 
 	}
 	for _, sub := range info.Subtitle.Subtitles {
 		if sub.SubtitleURL == "" {
-			continue
+			return fmt.Errorf("subtitle %q has no download URL", sub.Lan)
 		}
 		raw, err := c.API.SubtitleCC(ctx, sub.SubtitleURL)
 		if err != nil {

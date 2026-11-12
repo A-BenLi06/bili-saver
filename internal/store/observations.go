@@ -51,12 +51,17 @@ func (s *Store) CollectionStatuses(bvid string) ([]CollectionStatus, error) {
 
 // ReconcileDanmaku acknowledges a complete round atomically with its decision.
 // Callers must never grant this permission to truncated/fallback observations.
-func (s *Store) ReconcileDanmaku(bvid string, cid, epoch int64, first bool, seen int) (int64, bool, error) {
+func (s *Store) ReconcileDanmaku(bvid string, cid, epoch int64, first bool, seen int, runIDs ...int64) (int64, bool, error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return 0, false, err
 	}
 	defer tx.Rollback()
+	if len(runIDs) > 0 {
+		if err = verifyCollectionCoverage(tx, runIDs[0], bvid, cid, "danmaku", epoch); err != nil {
+			return 0, false, err
+		}
+	}
 	if _, err = tx.Exec(`INSERT INTO danmaku_sync_state(bvid,cid) VALUES(?,?) ON CONFLICT DO NOTHING`, bvid, cid); err != nil {
 		return 0, false, err
 	}
@@ -67,6 +72,11 @@ func (s *Store) ReconcileDanmaku(bvid string, cid, epoch int64, first bool, seen
 		return 0, false, err
 	}
 	if epoch <= last {
+		if len(runIDs) > 0 {
+			if err = acknowledgeCollection(tx, runIDs[0], cid, "danmaku", 0); err != nil {
+				return 0, false, err
+			}
+		}
 		return 0, prior != 0, tx.Commit()
 	}
 	var pending int64
@@ -115,6 +125,11 @@ func (s *Store) ReconcileDanmaku(bvid string, cid, epoch int64, first bool, seen
 	}
 	if _, err = tx.Exec(`UPDATE videos SET danmaku_anomaly=0 WHERE bvid=? AND danmaku_anomaly<>0`, bvid); err != nil {
 		return 0, false, err
+	}
+	if len(runIDs) > 0 {
+		if err = acknowledgeCollection(tx, runIDs[0], cid, "danmaku", marked); err != nil {
+			return 0, false, err
+		}
 	}
 	return marked, guarded, tx.Commit()
 }

@@ -491,12 +491,21 @@ func (s *Server) handleVideoDetail(w http.ResponseWriter, r *http.Request) {
 			source = src
 		}
 	}
-	collectionStatus, _ := s.Deps.St.CollectionStatuses(bvid)
+	collectionStatus, auditErr := s.Deps.St.CollectionStatuses(bvid)
+	if auditErr != nil {
+		errJSON(w, 503, fmt.Errorf("collection status unavailable: %w", auditErr))
+		return
+	}
+	collectionRuns, auditErr := s.Deps.St.CollectionRuns(bvid, 20)
+	if auditErr != nil {
+		errJSON(w, 503, fmt.Errorf("collection history unavailable: %w", auditErr))
+		return
+	}
 	assetRecords, _ := s.Deps.St.Assets(bvid)
 	pageHistory, _ := s.Deps.St.ListPageHistory(bvid)
 	adviceHistory, _ := s.Deps.St.CommentAdviceStats([]string{bvid}, store.Now())
 	writeJSON(w, 200, map[string]any{
-		"video": v, "pages": pages, "stats_history": stats, "collection_status": collectionStatus, "assets": assetRecords, "page_history": pageHistory,
+		"video": v, "pages": pages, "stats_history": stats, "collection_status": collectionStatus, "collection_runs": collectionRuns, "assets": assetRecords, "page_history": pageHistory,
 		"media_url": mediaRel, "source": source,
 		"file_links":  s.videoLinks(r, v, pages),
 		"sync_advice": store.SuggestCommentSync(v, adviceHistory[bvid], store.Now()),

@@ -486,3 +486,12 @@ CREATE TABLE IF NOT EXISTS library_episodes(library_id INTEGER NOT NULL,group_ke
 CREATE TABLE IF NOT EXISTS source_tombstones(source_id INTEGER PRIMARY KEY,type TEXT NOT NULL,ext_id TEXT NOT NULL,title TEXT NOT NULL,extra TEXT NOT NULL,deleted_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS historical_source_videos(source_id INTEGER NOT NULL,bvid TEXT NOT NULL,PRIMARY KEY(source_id,bvid));
 
+
+-- v21: auditable collection runs.
+
+CREATE TABLE IF NOT EXISTS collection_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,bvid TEXT NOT NULL,epoch INTEGER NOT NULL,options TEXT NOT NULL,state TEXT NOT NULL CHECK(state IN('running','complete','partial','failed','cancelled','interrupted','gone')),started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS idx_collection_runs_video ON collection_runs(bvid,id DESC);
+CREATE TABLE IF NOT EXISTS collection_components(run_id INTEGER NOT NULL,cid INTEGER NOT NULL,component TEXT NOT NULL,epoch INTEGER NOT NULL,state TEXT NOT NULL,started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL DEFAULT 0,structured_at INTEGER NOT NULL DEFAULT 0,eligible INTEGER NOT NULL DEFAULT 0,acknowledged INTEGER NOT NULL DEFAULT 0,seen INTEGER NOT NULL DEFAULT 0,deleted INTEGER NOT NULL DEFAULT 0,error TEXT NOT NULL DEFAULT '',PRIMARY KEY(run_id,cid,component));
+CREATE TABLE IF NOT EXISTS collection_run_snapshots(run_id INTEGER NOT NULL,cid INTEGER NOT NULL,component TEXT NOT NULL,snapshot_id INTEGER NOT NULL,PRIMARY KEY(run_id,snapshot_id),FOREIGN KEY(run_id,cid,component) REFERENCES collection_components(run_id,cid,component),FOREIGN KEY(snapshot_id) REFERENCES snapshots(id));
+CREATE INDEX IF NOT EXISTS idx_collection_raw_component ON collection_run_snapshots(run_id,cid,component);
+

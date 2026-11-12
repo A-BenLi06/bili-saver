@@ -296,3 +296,9 @@ Settings links to `/static/guide.html`, a configuration/export/migration guide. 
 ### Critical-review follow-up: transactional legacy repair and initialization
 
 Legacy idempotent repair runs through a transaction-scoped schema executor, including FTS and personal-source rebuilds. Versioned migrations retain their own checksummed transaction boundaries; failure never commits a partial version. Fresh stores reserve the admin identity with no usable password. The private vault persists random recovery credentials before initializing it. Only recognized legacy defaults are rotated on existing stores; custom passwords remain intact.
+
+### Schema v21 — Collection evidence and committed freshness
+
+Collection runs retain independent attempt history; components distinguish running, complete, incremental, partial, failed, skipped and unavailable outcomes. Raw snapshot references are linked atomically to their run/component after gzip persistence, using request context. A successful structured-stage timestamp does not make a partial response authoritative. Complete authenticated comments and complete per-CID danmaku must have persisted reconciliation eligibility; the disappearance decision and its acknowledgement commit together. Interrupted components remain visible after recovery.
+
+Metadata and its statistics sample commit together. Run completion, per-component freshness and completion outbox events form one transaction. Intentional incremental comment scope can refresh its incremental clock; capped, degraded or failed coverage cannot. LastSyncAt remains the metadata observation epoch, not a claim that all components completed. Admin video detail includes bounded collection_runs and does not hide audit-storage failures. The entire startup schema repair/version chain commits atomically after future-version/checksum checks.

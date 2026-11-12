@@ -349,12 +349,17 @@ func (s *Store) DiscardCommentScan(bvid string) error {
 
 // The entire reconciliation and checkpoint acknowledgement form one transaction.
 // A restarted round cannot count twice as the two-round anomaly confirmation.
-func (s *Store) CompleteCommentScan(scan *CommentScan, now int64) (int64, bool, error) {
+func (s *Store) CompleteCommentScan(scan *CommentScan, now int64, runIDs ...int64) (int64, bool, error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return 0, false, err
 	}
 	defer tx.Rollback()
+	if len(runIDs) > 0 {
+		if err = verifyCollectionCoverage(tx, runIDs[0], scan.Bvid, 0, "comments", scan.Epoch); err != nil {
+			return 0, false, err
+		}
+	}
 	var raw string
 	if err := tx.QueryRow(`SELECT state_json FROM comment_scan_state WHERE bvid=?`, scan.Bvid).Scan(&raw); err != nil {
 		return 0, false, err
@@ -386,6 +391,11 @@ func (s *Store) CompleteCommentScan(scan *CommentScan, now int64) (int64, bool, 
 	}
 	if err := clearCommentScan(tx, saved.Bvid); err != nil {
 		return 0, false, err
+	}
+	if len(runIDs) > 0 {
+		if err = acknowledgeCollection(tx, runIDs[0], 0, "comments", n); err != nil {
+			return 0, false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return 0, false, err

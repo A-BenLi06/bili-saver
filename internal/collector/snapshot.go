@@ -6,6 +6,7 @@ package collector
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -25,7 +26,7 @@ var snapshotLocks [64]sync.Mutex
 var snapshotGzipPool = sync.Pool{New: func() any { return gzip.NewWriter(io.Discard) }}
 
 func (c *Collector) SnapshotHook() biliapi.SnapshotHook {
-	return func(endpoint string, params url.Values, status int, body []byte) error {
+	return func(ctx context.Context, endpoint string, params url.Values, status int, body []byte) error {
 		fetchedAt := store.Now()
 		sum := sha256.Sum256(body)
 		hash := hex.EncodeToString(sum[:])
@@ -37,7 +38,7 @@ func (c *Collector) SnapshotHook() biliapi.SnapshotHook {
 		if err := persistSnapshot(full, body, &snapshotLocks[int(sum[0])%len(snapshotLocks)]); err != nil {
 			return fmt.Errorf("snapshot body: %w", err)
 		}
-		if err := c.St.AddSnapshot(&store.Snapshot{
+		if err := c.St.AddCollectionSnapshot(ctx, &store.Snapshot{
 			Endpoint: endpoint, ParamsJSON: params.Encode(), RespHash: hash,
 			BodyPath: filepath.ToSlash(rel), StatusCode: status, FetchedAt: fetchedAt,
 		}); err != nil {

@@ -19,7 +19,7 @@ func TestAuditSubtitlePreservesRawSnapshot(t *testing.T) {
 		t.Fatal(e)
 	}
 	count := 0
-	c.SetSnapshotHook(func(string, url.Values, int, []byte) error { count++; return nil })
+	c.SetSnapshotHook(func(context.Context, string, url.Values, int, []byte) error { count++; return nil })
 	if _, e = c.SubtitleCC(context.Background(), srv.URL); e != nil {
 		t.Fatal(e)
 	}
@@ -33,7 +33,7 @@ func TestSnapshotFailurePreventsParsing(t *testing.T) {
 	defer srv.Close()
 	c, _ := New("", 1, "test")
 	c.SetBase(srv.URL, srv.URL)
-	c.SetSnapshotHook(func(string, url.Values, int, []byte) error { return errors.New("disk full") })
+	c.SetSnapshotHook(func(context.Context, string, url.Values, int, []byte) error { return errors.New("disk full") })
 	if _, err := c.VideoView(context.Background(), "BVtest"); !errors.Is(err, ErrSnapshot) {
 		t.Fatalf("snapshot failure was ignored: %v", err)
 	}

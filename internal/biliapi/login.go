@@ -35,7 +35,7 @@ func (c *Client) passportGet(ctx context.Context, endpoint string, params url.Va
 	if err != nil {
 		return err
 	}
-	if err := c.emit(endpoint, params, status, body); err != nil {
+	if err := c.emit(ctx, endpoint, params, status, body); err != nil {
 		return err
 	}
 	var env struct {

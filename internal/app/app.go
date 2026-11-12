@@ -89,6 +89,10 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库: %w", err)
 	}
+	if err = st.RecoverCollectionRuns(); err != nil {
+		st.Close()
+		return nil, err
+	}
 	overrides, _, err := st.RuntimeSettings()
 	if err != nil {
 		st.Close()

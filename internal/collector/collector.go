@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"regexp"
 	"strconv"
@@ -47,13 +48,18 @@ func New(st *store.Store, api *biliapi.Client, cfg *config.Config, log *slog.Log
 		log = slog.Default()
 	}
 	n := max(1, min(4, cfg.Collector.CommentConcurrency))
-	return &Collector{St: st, API: api, Cfg: cfg, Log: log, Emitter: em, commentSlots: make(chan struct{}, n)}
+	c := &Collector{St: st, API: api, Cfg: cfg, Log: log, Emitter: em, commentSlots: make(chan struct{}, n)}
+	if api != nil {
+		api.SetSnapshotHook(c.SnapshotHook())
+	}
+	return c
 }
 
 // ---- 主流程 ----
 
 // Result 汇总单视频归档结果。
 type Result struct {
+	RunID           int64 `json:"run_id"`
 	Bvid            string
 	New             bool
 	Gone            bool
@@ -85,7 +91,7 @@ func (c *Collector) ArchiveVideo(ctx context.Context, id string) (*Result, error
 
 // ArchiveVideoOpts 按范围归档。换源兼容：即使范围跳过弹幕/字幕，
 // 只要检测到新增/变化的 cid（UP 重新投稿、改分P），这些分P仍会强制补采。
-func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts CollectOptions) (*Result, error) {
+func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts CollectOptions) (result *Result, runErr error) {
 	taskflow.Report(ctx, 0.01, "读取视频信息")
 	res := &Result{Bvid: id}
 	// 统一转成 bvid
@@ -105,7 +111,6 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		return nil, err
 	}
 	defer release()
-	_ = c.API.EnsureBuvid(ctx)
 
 	syncStart := store.Now()
 	prev, prevErr := c.St.GetVideo(bvid)
@@ -120,10 +125,35 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		syncStart = prev.LastSyncAt + 1
 	}
 
+	run, err := c.St.BeginCollectionRun(bvid, syncStart, opts)
+	if err != nil {
+		return res, err
+	}
+	syncStart = run.Epoch
+	res.RunID = run.ID
+	attempt := &collectionAttempt{collector: c, run: run, result: res}
+	defer func() {
+		recovered := recover()
+		if recovered != nil {
+			runErr = fmt.Errorf("collection panic: %v", recovered)
+		}
+		runErr = errors.Join(runErr, attempt.complete(runErr))
+		if recovered != nil {
+			panic(recovered)
+		}
+	}()
+	ctx, err = attempt.begin(ctx, 0, "metadata")
+	if err != nil {
+		return res, err
+	}
+	if err = c.API.EnsureBuvid(ctx); errors.Is(err, biliapi.ErrSnapshot) {
+		return res, err
+	}
+
 	view, err := c.API.VideoView(ctx, bvid)
 	if err != nil {
-		if c.handleGone(bvid, err, res) {
-			return res, nil
+		if handled, goneErr := c.handleGone(bvid, err, res); handled {
+			return res, goneErr
 		}
 		return nil, err
 	}
@@ -161,8 +191,9 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		v.SourceID = prev.SourceID
 	}
 	v.LastStatsAt = syncStart
-	if err := c.St.UpsertVideo(v); err != nil {
-		return nil, err
+	stats := view.StatStat
+	if err := c.St.SaveVideoObservation(v, &store.StatsSnapshot{Bvid: view.Bvid, Ts: now, View: stats.View, Danmaku: stats.Danmaku, Reply: stats.Reply, Favorite: stats.Favorite, Coin: stats.Coin, Share: stats.Share, Like: stats.Like}); err != nil {
+		return res, err
 	}
 
 	// 分P兜底：部分老视频/接口只返回顶层 cid 而无 pages 数组，
@@ -173,6 +204,9 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		}}
 	}
 
+	if len(view.Pages) == 0 {
+		res.Warnings = append(res.Warnings, "video response has no usable part identity")
+	}
 	// 分P：与库内已有 cid 对比，找出新增/变化的 cid（换源/重投稿检测）
 	prevCids := map[int64]bool{}
 	if prev != nil {
@@ -203,18 +237,17 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		c.Log.Info("检测到分P/cid 变化（换源或重投稿）", "bvid", bvid, "cids", len(changedCids))
 	}
 
-	// 统计快照（时间序列）
-	st := view.StatStat
-	if err := c.St.AppendStats(&store.StatsSnapshot{
-		Bvid: view.Bvid, Ts: now,
-		View: st.View, Danmaku: st.Danmaku, Reply: st.Reply,
-		Favorite: st.Favorite, Coin: st.Coin, Share: st.Share, Like: st.Like,
-	}); err != nil {
-		return nil, err
+	if err = attempt.finish(0, "metadata", syncStart, "complete", 1, false, nil); err != nil {
+		return res, err
 	}
 
 	taskflow.Report(ctx, 0.05, "保存视频信息与统计")
 	// 标签
+	ctx, err = attempt.begin(ctx, 0, "tags")
+	if err != nil {
+		return res, err
+	}
+	var tagErr error
 	if tags, err := c.API.VideoTags(ctx, view.Aid, view.Bvid); err == nil {
 		names := make([]string, 0, len(tags))
 		for _, t := range tags {
@@ -224,11 +257,20 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 			return res, err
 		}
 	} else {
+		tagErr = err
 		res.Warnings = append(res.Warnings, "tags: "+err.Error())
 		c.Log.Warn("标签拉取失败", "bvid", bvid, "err", err)
 	}
+	if err = attempt.finish(0, "tags", syncStart, "complete", 0, false, tagErr); err != nil {
+		return res, err
+	}
 
 	// 官方 AI 小结（B 站原生数据，归 origin 层）
+	ctx, err = attempt.begin(ctx, 0, "conclusion")
+	if err != nil {
+		return res, err
+	}
+	conclusionState := "complete"
 	if concl, err := c.API.Conclusion(ctx, view.Bvid, view.CID, view.OwnerOwner.Mid); err == nil {
 		outline, _ := json.Marshal(concl.ModelResult.Outline)
 		model := "unknown"
@@ -241,6 +283,11 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		}
 	} else if errors.Is(err, biliapi.ErrSnapshot) {
 		return res, err
+	} else {
+		conclusionState = "unavailable"
+	}
+	if err = attempt.finish(0, "conclusion", syncStart, conclusionState, 0, false, nil); err != nil {
+		return res, err
 	}
 
 	taskflow.Report(ctx, 0.08, "采集弹幕")
@@ -251,13 +298,27 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 	cidSeen := map[int64]int{} // 每个 cid 本轮见到的弹幕数（消失防御）
 	for _, p := range view.Pages {
 		force := changedCids[p.Cid]
+		partCtx, beginErr := attempt.begin(ctx, p.Cid, "danmaku")
+		if beginErr != nil {
+			return res, beginErr
+		}
 		if !opts.RefreshDanmaku && !force {
 			complete = false
 			danmakuDone = false
+			if err = attempt.finish(p.Cid, "danmaku", syncStart, "skipped", 0, false, nil); err != nil {
+				return res, err
+			}
 			continue
 		}
-		seen, comp, err := c.collectDanmaku(ctx, view.Bvid, p.Cid, p.Duration, syncStart, isNew)
+		seen, comp, err := c.collectDanmaku(partCtx, view.Bvid, p.Cid, p.Duration, syncStart, isNew)
 		cidComplete[p.Cid] = comp && err == nil
+		state := "partial"
+		if comp && err == nil {
+			state = "complete"
+		}
+		if e := attempt.finish(p.Cid, "danmaku", syncStart, state, seen, comp && err == nil, err); e != nil {
+			return res, e
+		}
 		if rerr := c.St.RecordCollectionStatus(view.Bvid, p.Cid, "danmaku", syncStart, comp, err); rerr != nil {
 			return res, rerr
 		}
@@ -271,6 +332,10 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		cidSeen[p.Cid] = seen
 		if !comp {
 			complete = false
+			danmakuDone = false
+			if err == nil {
+				res.Warnings = append(res.Warnings, fmt.Sprintf("CID %d danmaku coverage is partial", p.Cid))
+			}
 		}
 		if c.Cfg.View().Download.DownloadDanmaku {
 			if err := c.writeDanmakuXMLContext(ctx, view.Bvid, p.Cid); err != nil {
@@ -279,17 +344,28 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		}
 	}
 	res.Complete = complete
+	attempt.fresh.Danmaku = danmakuDone
 
 	taskflow.Report(ctx, 0.12, "采集字幕")
 	// 字幕（B 站 CC）；无 CC 字幕的分P发 subtitle.missing 事件（whisper 等插件订阅）
 	subsDone := len(view.Pages) > 0
 	for _, p := range view.Pages {
 		force := changedCids[p.Cid]
+		partCtx, beginErr := attempt.begin(ctx, p.Cid, "subtitles")
+		if beginErr != nil {
+			return res, beginErr
+		}
 		if !opts.RefreshSubtitles && !force {
 			subsDone = false
+			if err = attempt.finish(p.Cid, "subtitles", syncStart, "skipped", 0, false, nil); err != nil {
+				return res, err
+			}
 			continue
 		}
-		subErr := c.collectSubtitles(ctx, view.Bvid, view.Aid, p.Cid)
+		subErr := c.collectSubtitles(partCtx, view.Bvid, view.Aid, p.Cid)
+		if e := attempt.finish(p.Cid, "subtitles", syncStart, "complete", 0, false, subErr); e != nil {
+			return res, e
+		}
 		if rerr := c.St.RecordCollectionStatus(view.Bvid, p.Cid, "subtitles", syncStart, subErr == nil, subErr); rerr != nil {
 			return res, rerr
 		}
@@ -309,6 +385,11 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 	}
 
 	// 评论
+	attempt.fresh.Subtitles = subsDone
+	ctx, err = attempt.begin(ctx, 0, "comments")
+	if err != nil {
+		return res, err
+	}
 	commentsDone := false
 	var commentScan *commentScanResult
 	commentsComplete := false
@@ -316,7 +397,7 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		taskflow.Report(ctx, 0.15, "开始评论扫描")
 		var err error
 		commentScan, err = c.scanComments(ctx, view.Aid, view.Bvid, syncStart, isNew)
-		commentsDone = err == nil
+		commentsDone = err == nil && commentScan != nil && commentScan.Finished && !commentScan.Scan.Capped && (!commentScan.Scan.Full || commentScan.Complete)
 		if err != nil {
 			res.Warnings = append(res.Warnings, err.Error())
 			c.Log.Warn("评论抓取不完整", "bvid", bvid, "err", err)
@@ -335,6 +416,25 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 			c.Log.Info("评论FTS索引补齐", "bvid", bvid, "新增", n)
 		}
 	}
+	commentState := "skipped"
+	commentEpoch := syncStart
+	if opts.RefreshComments {
+		commentState = "partial"
+		if commentScan != nil {
+			commentEpoch = commentScan.Scan.Epoch
+		}
+		if commentsComplete {
+			commentState = "complete"
+		} else if commentsDone {
+			commentState = "incremental"
+		} else {
+			res.Warnings = append(res.Warnings, "comment scan has incomplete coverage")
+		}
+	}
+	if err = attempt.finish(0, "comments", commentEpoch, commentState, res.CommentsSeen, commentsComplete, nil); err != nil {
+		return res, err
+	}
+	attempt.fresh.Comments = commentsDone
 	if opts.RefreshComments {
 		if err := c.St.RecordCollectionStatus(view.Bvid, 0, "comments", syncStart, commentsComplete, func() error {
 			if commentsDone {
@@ -348,14 +448,10 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 	res.Complete = complete && (!opts.RefreshComments || commentsComplete) && subsDone
 
 	taskflow.Report(ctx, 0.35, "保存同步结果与核对状态")
-	// 分类型同步时间戳（完成的部分才更新）
-	if err := c.St.UpdateVideoSyncTimes(view.Bvid, true, commentsDone, danmakuDone, subsDone, syncStart); err != nil {
-		c.Log.Warn("同步时间戳更新失败", "bvid", bvid, "err", err)
-	}
 
 	// Each data type requires its own complete coverage before reconciliation.
 	if commentsComplete {
-		delC, anomalous, err := c.St.CompleteCommentScan(commentScan.Scan, store.Now())
+		delC, anomalous, err := c.St.CompleteCommentScan(commentScan.Scan, store.Now(), run.ID)
 		if err != nil {
 			return res, err
 		}
@@ -374,7 +470,7 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 			if !cidComplete[p.Cid] {
 				continue
 			}
-			delD, anomD, err := c.St.MarkMissingDanmakuGuarded(view.Bvid, p.Cid, syncStart, isNew, cidSeen[p.Cid])
+			delD, anomD, err := c.St.ReconcileDanmaku(view.Bvid, p.Cid, syncStart, isNew, cidSeen[p.Cid], run.ID)
 			if err != nil {
 				return res, err
 			}
@@ -405,14 +501,12 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		"title": view.Title, "description": view.Desc,
 		"owner_mid": view.OwnerOwner.Mid, "owner_name": view.OwnerOwner.Name,
 	}
-	if eventErr := c.emit("video.archived", evPayload); eventErr != nil {
-		return res, eventErr
-	}
+	evPayload["run_id"] = run.ID
+	attempt.events = append(attempt.events, store.ArchiveEvent{Name: "video.archived", Payload: evPayload})
 	if res.New {
-		if eventErr := c.emit("video.discovered", evPayload); eventErr != nil {
-			return res, eventErr
-		}
+		attempt.events = append(attempt.events, store.ArchiveEvent{Name: "video.discovered", Payload: evPayload})
 	}
+
 	return res, nil
 }
 
@@ -425,8 +519,8 @@ func (c *Collector) SyncVideoStats(ctx context.Context, bvid string) error {
 	defer release()
 	view, err := c.API.VideoView(ctx, bvid)
 	if err != nil {
-		if c.handleGone(bvid, err, &Result{Bvid: bvid}) {
-			return nil
+		if handled, goneErr := c.handleGone(bvid, err, &Result{Bvid: bvid}); handled {
+			return goneErr
 		}
 		return err
 	}
@@ -477,25 +571,25 @@ func (c *Collector) apiViewByAid(ctx context.Context, aid int64) (*biliapi.Video
 
 // handleGone 当接口返回“不存在/不可见”时把已有记录标 gone。
 // 返回 true 表示已按 gone 处理。
-func (c *Collector) handleGone(bvid string, err error, res *Result) bool {
+func (c *Collector) handleGone(bvid string, err error, res *Result) (bool, error) {
 	apiErr, ok := err.(*biliapi.APIError)
 	if !ok {
-		return false
+		return false, nil
 	}
 	switch apiErr.Code {
 	case -404, 62002, 62004, -403, -409:
 		// UPDATE 对未归档视频为空操作，无需再读取整行（简介等大字段）。
 		if dbErr := c.St.MarkVideoGone(bvid, "gone"); dbErr != nil {
-			c.Log.Warn("视频消失状态保存失败", "bvid", bvid, "err", dbErr)
+			return true, dbErr
 		}
 		res.Gone = true
 		c.Log.Info("视频已不可见", "bvid", bvid, "code", apiErr.Code)
 		if eventErr := c.emit("video.gone", map[string]any{"bvid": bvid, "code": apiErr.Code}); eventErr != nil {
-			res.Warnings = append(res.Warnings, eventErr.Error())
+			return true, eventErr
 		}
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
 }
 
 func jsonMarshal(v any) ([]byte, error) { return json.Marshal(v) }

@@ -33,7 +33,8 @@ last_stats_at, last_comments_at, last_danmaku_at, last_subtitles_at, source_id,
 tid, tname, orientation`
 
 // UpsertVideo 保存/更新视频主记录。first_archived_at 保持首次值。
-func (s *Store) UpsertVideo(v *Video) error {
+func (s *Store) UpsertVideo(v *Video) error { return upsertVideo(s.DB, v) }
+func upsertVideo(db schemaExecutor, v *Video) error {
 	if v.Status == "" {
 		v.Status = "ok"
 	}
@@ -41,7 +42,7 @@ func (s *Store) UpsertVideo(v *Video) error {
 		// 保留首次关联的源（换源同步时避免覆盖）
 		_ = v.SourceID
 	}
-	_, err := s.DB.Exec(`INSERT INTO videos(`+videoCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+	_, err := db.Exec(`INSERT INTO videos(`+videoCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(bvid) DO UPDATE SET
 		  aid=excluded.aid, title=excluded.title, description=excluded.description, pic=excluded.pic,
 		  owner_mid=excluded.owner_mid, owner_name=excluded.owner_name, owner_face=excluded.owner_face,
@@ -515,4 +516,21 @@ func (s *Store) ListVideosPageForUser(userID *int64, status, dl, q, sort, order 
 		out = append(out, vc)
 	}
 	return out, total, rows.Err()
+}
+
+// SaveVideoObservation publishes metadata and its stats sample together. Later
+// collection components have independent coverage and freshness ledgers.
+func (s *Store) SaveVideoObservation(v *Video, stats *StatsSnapshot) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err = upsertVideo(tx, v); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`INSERT INTO video_stats_history(bvid,ts,view,danmaku,reply,favorite,coin,share,like) VALUES(?,?,?,?,?,?,?,?,?)`, stats.Bvid, stats.Ts, stats.View, stats.Danmaku, stats.Reply, stats.Favorite, stats.Coin, stats.Share, stats.Like); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
