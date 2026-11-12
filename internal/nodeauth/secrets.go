@@ -74,7 +74,8 @@ func (v *Vault) save(value Private) error {
 	return nil
 }
 
-// Bootstrap rotates only the recognized legacy seed, preserving custom accounts.
+// Bootstrap initializes an unusable fresh identity or rotates the legacy seed,
+// preserving all custom passwords.
 // The private recovery value is synced before the password transaction.
 func (v *Vault) Bootstrap(st *store.Store, cfg *config.Config) error {
 	v.mu.Lock()
@@ -84,7 +85,7 @@ func (v *Vault) Bootstrap(st *store.Store, cfg *config.Config) error {
 	if err != nil && err != store.ErrNotFound {
 		return err
 	}
-	rotate := err == nil && u.Role == "admin" && u.PassHash == store.HashPassword("bili-saver", u.Salt)
+	rotate := err == nil && u.Role == "admin" && (u.PassHash == "" || u.PassHash == store.HashPassword("bili-saver", u.Salt))
 	if rotate && p.ConsolePassword == "" {
 		p.ConsoleUser = u.Username
 		p.ConsolePassword = Token()

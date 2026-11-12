@@ -71,7 +71,7 @@ func (s *Store) Close() error { return s.DB.Close() }
 // migrate 采用幂等基线 + 增量补列。
 // v1 基线：schema.sql 全部 IF NOT EXISTS，可安全重复执行；
 // v2 增量：同步策略列，老库用 ensureColumn 幂等补列。
-func (s *Store) migrateLegacy() error {
+func (s *schemaMigrator) legacy() error {
 	if _, err := s.DB.Exec(`CREATE TABLE IF NOT EXISTS schema_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`); err != nil {
 		return err
 	}
@@ -210,7 +210,8 @@ func (s *Store) migrateLegacy() error {
 		return err
 	}
 
-	// 种子：基础等级 + 初始管理员（admin / bili-saver，首次启动后请尽快改密）
+	// Seed the administrator identity without a usable password. App bootstrap
+	// persists random recovery credentials before enabling password authentication.
 	var tierN, userN int
 	if err := s.DB.QueryRow(`SELECT COUNT(*) FROM user_tiers`).Scan(&tierN); err != nil {
 		return err
@@ -225,10 +226,8 @@ func (s *Store) migrateLegacy() error {
 		return err
 	}
 	if userN == 0 {
-		salt := newSalt()
 		if _, err := s.DB.Exec(`INSERT INTO users(username, pass_hash, salt, role, tier_id, enabled, created_at)
-			VALUES('admin', ?, ?, 'admin', 1, 1, ?)`,
-			HashPassword("bili-saver", salt), salt, time.Now().Unix()); err != nil {
+			VALUES('admin', '', '', 'admin', 1, 1, ?)`, time.Now().Unix()); err != nil {
 			return err
 		}
 	}
@@ -293,14 +292,14 @@ func (s *Store) migrateLegacy() error {
 	if err := s.ensureColumn("users", "avatar_path", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
-	// 仅信息展示（无代码读取）：真实 schema 版本靠上面的幂等基线 + ensureColumn
-	// 增量补列保证，此值与 §5 迁移历史人工同步（当前 v15：个人账号资料）。
+	// Establish the legacy baseline marker only. Ordered checksummed migrations
+	// advance it in migrations.go; an existing version must never be lowered.
 	_, err = s.DB.Exec(`INSERT INTO schema_meta(k,v) VALUES('schema','15') ON CONFLICT(k) DO NOTHING`)
 	return err
 }
 
 // ensureColumn 幂等补列：存在则跳过。
-func (s *Store) ensureColumn(table, name, ddl string) error {
+func (s *schemaMigrator) ensureColumn(table, name, ddl string) error {
 	rows, err := s.DB.Query("PRAGMA table_info(" + table + ")")
 	if err != nil {
 		return err

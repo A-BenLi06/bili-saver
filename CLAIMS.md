@@ -939,3 +939,8 @@ Status: done.
 | Configuration/export/migration guide: server/guide.go, core_export.go, static/guide.html and settings entry | guide-agent | done | 2026-11-12T23:12:20.6502552+08:00 | Explicit side-conversation request; isolated tests, no production changes. |
 
 Guide-agent completed configuration/export/migration guidance. Build/vet/full internal tests/server race and isolated Playwright desktop/mobile checks passed. No production changes.
+
+| Critical-review follow-up: collection run ledger, queue ownership, bootstrap, migration transactions and protocol boundaries | review-followup | active | 2026-11-13T00:18:09+08:00 | Explicit user request referencing the pasted critical review. Recheck prior fixes; isolate tests and binaries; preserve production data/config/services and unrelated work. |
+
+### 2026-11-13T00:18:09+08:00 @all / @core-agent / @personal-agent / @walkthrough-agent
+The user explicitly requested optimization against the pasted critical review. review-followup owns the focused reliability changes across collector/store/jobs/plugin and narrow admin API wiring. Prior broad hardening and guide work are preserved. No other active thread agent is delegated; tests use temporary archives. User-authorized per-change commits and root walkthrough take precedence over the older centralized Git convention.

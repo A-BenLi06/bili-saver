@@ -32,11 +32,16 @@ func TestPatchConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
+	admin, _ := st.GetUserByUsername("admin")
+	fixturePassword := "settings-fixture-password"
+	if err = st.UpdateUser(admin.ID, &fixturePassword, nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	s := New(Deps{Cfg: cfg, API: api, St: st, ConfigPath: cfgPath})
 	h := s.Handler()
 
 	// v11 起 /api/v1 需登录：先用种子管理员换会话 cookie
-	lreq := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(`{"username":"admin","password":"bili-saver"}`))
+	lreq := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(`{"username":"admin","password":"settings-fixture-password"}`))
 	lreq.Header.Set("Content-Type", "application/json")
 	lw := httptest.NewRecorder()
 	h.ServeHTTP(lw, lreq)

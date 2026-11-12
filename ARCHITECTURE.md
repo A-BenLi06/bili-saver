@@ -292,3 +292,7 @@ Admin-only `/api/v1/archive/deliveries` exposes the latest delivery attempts/err
 ### Setup and data guidance
 
 Settings links to `/static/guide.html`, a configuration/export/migration guide. Administrator-only `GET /api/v1/guide` supplies local archive/config paths. `GET /api/v1/archive/export` creates a consistent version-1 ZIP of origin NDJSON records; it is a structured record export, not a full recovery backup. Media/raw/subtitle bytes and private node state are excluded and described in manifest.json. The migration guide generates quoted PowerShell commands for the existing offline backup/restore/check workflow; it does not run commands or move files from HTTP.
+
+### Critical-review follow-up: transactional legacy repair and initialization
+
+Legacy idempotent repair runs through a transaction-scoped schema executor, including FTS and personal-source rebuilds. Versioned migrations retain their own checksummed transaction boundaries; failure never commits a partial version. Fresh stores reserve the admin identity with no usable password. The private vault persists random recovery credentials before initializing it. Only recognized legacy defaults are rotated on existing stores; custom passwords remain intact.
