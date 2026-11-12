@@ -115,3 +115,38 @@ func TestInterruptedCollectionNeverAdvancesFreshness(t *testing.T) {
 		t.Fatal("recovery fabricated completion")
 	}
 }
+
+func TestRoundFinalizerCannotInventComponentSuccess(t *testing.T) {
+	st, r := collectionFixture(t)
+	if err := st.BeginCollectionComponent(r.ID, 2, "subtitles", r.Epoch); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.FinishCollectionRun(r.ID, "complete", nil, CollectionFreshness{Subtitles: true}, nil); err == nil {
+		t.Fatal("finalizer converted an unfinished component into evidence")
+	}
+	runs, err := st.CollectionRuns("BVrun", 10)
+	if err != nil || runs[0].State != "running" || runs[0].Components[0].State != "running" || runs[0].Components[0].StructuredAt != 0 {
+		t.Fatal("rejected finalization changed the audit", runs, err)
+	}
+	if err := st.FinishCollectionRun(r.ID, "partial", errors.New("interrupted stage"), CollectionFreshness{Subtitles: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	runs, err = st.CollectionRuns("BVrun", 10)
+	v, videoErr := st.GetVideo("BVrun")
+	if err != nil || videoErr != nil || runs[0].Components[0].State != "failed" || v.LastSubsAt != 0 {
+		t.Fatal("incomplete stage lost its failure or advanced freshness", runs, err, videoErr)
+	}
+	if err := st.BeginCollectionComponent(r.ID, 3, "subtitles", r.Epoch); err == nil {
+		t.Fatal("a completed round accepted another component")
+	}
+}
+
+func TestComponentStartRejectsMissingRoundAndWrongEpoch(t *testing.T) {
+	st, r := collectionFixture(t)
+	if err := st.BeginCollectionComponent(r.ID+1, 0, "metadata", r.Epoch); err == nil {
+		t.Fatal("missing round reported a successful start")
+	}
+	if err := st.BeginCollectionComponent(r.ID, 0, "metadata", r.Epoch+1); err == nil {
+		t.Fatal("different epoch reported a successful start")
+	}
+}

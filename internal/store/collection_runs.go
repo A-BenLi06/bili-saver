@@ -60,7 +60,14 @@ func (s *Store) BeginCollectionRun(bvid string, minimumEpoch int64, options any)
 	return r, err
 }
 func (s *Store) BeginCollectionComponent(runID, cid int64, name string, epoch int64) error {
-	_, err := s.DB.Exec(`INSERT INTO collection_components(run_id,cid,component,epoch,state,started_at) SELECT ?,?,?,?,'running',? WHERE EXISTS(SELECT 1 FROM collection_runs WHERE id=? AND state='running')`, runID, cid, name, epoch, Now(), runID)
+	res, err := s.DB.Exec(`INSERT INTO collection_components(run_id,cid,component,epoch,state,started_at) SELECT ?,?,?,?,'running',? WHERE EXISTS(SELECT 1 FROM collection_runs WHERE id=? AND state='running' AND epoch=?)`, runID, cid, name, epoch, Now(), runID, epoch)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n != 1 {
+		return fmt.Errorf("collection run is not running at the requested epoch")
+	}
 	return err
 }
 func (s *Store) FinishCollectionComponent(runID, cid int64, name string, epoch int64, state string, seen int, eligible bool, cause error) error {
@@ -106,6 +113,14 @@ type ArchiveEvent struct {
 }
 
 func (s *Store) FinishCollectionRun(id int64, state string, cause error, fresh CollectionFreshness, events []ArchiveEvent) error {
+	switch state {
+	case "complete", "partial", "failed", "cancelled", "interrupted", "gone":
+	default:
+		return fmt.Errorf("invalid collection completion state %q", state)
+	}
+	if state == "complete" && cause != nil {
+		return fmt.Errorf("a failed collection cannot be complete: %w", cause)
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
@@ -120,7 +135,25 @@ func (s *Store) FinishCollectionRun(id int64, state string, cause error, fresh C
 	if cause != nil {
 		message = cause.Error()
 	}
-	if _, err = tx.Exec(`UPDATE collection_components SET state=?,finished_at=?,error=? WHERE run_id=? AND state='running'`, state, Now(), message, id); err != nil {
+	if state == "complete" {
+		var incomplete bool
+		if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM collection_components WHERE run_id=? AND state NOT IN('complete','incremental','skipped','unavailable'))`, id).Scan(&incomplete); err != nil {
+			return err
+		}
+		if incomplete {
+			return fmt.Errorf("collection has unfinished or failed components")
+		}
+	}
+	componentState, componentMessage := state, message
+	if state == "partial" {
+		componentState = "failed"
+		if componentMessage == "" {
+			componentMessage = "component did not finish"
+		}
+	} else if state == "gone" {
+		componentState = "unavailable"
+	}
+	if _, err = tx.Exec(`UPDATE collection_components SET state=?,finished_at=?,error=? WHERE run_id=? AND state='running'`, componentState, Now(), componentMessage, id); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(`UPDATE collection_runs SET state=?,finished_at=?,error=? WHERE id=?`, state, Now(), message, id); err != nil {
@@ -135,7 +168,7 @@ func (s *Store) FinishCollectionRun(id int64, state string, cause error, fresh C
 			continue
 		}
 		var good bool
-		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM collection_components WHERE run_id=? AND component=?) AND NOT EXISTS(SELECT 1 FROM collection_components WHERE run_id=? AND component=? AND (state NOT IN('complete','incremental') OR (eligible=1 AND acknowledged=0)))`, id, item.name, id, item.name).Scan(&good)
+		err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM collection_components WHERE run_id=? AND component=?) AND NOT EXISTS(SELECT 1 FROM collection_components WHERE run_id=? AND component=? AND (state NOT IN('complete','incremental') OR structured_at=0 OR (eligible=1 AND acknowledged=0)))`, id, item.name, id, item.name).Scan(&good)
 		if err != nil {
 			return err
 		}

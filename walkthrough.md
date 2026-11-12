@@ -143,3 +143,9 @@ Fixed the real disk-manifest/outbox mismatch: serialized manifests used PascalCa
 Registry reload validates a complete snapshot and commits database updates transactionally before replacing the in-memory snapshot; invalid scans and injected persistence failures preserve the last working registry and user settings. Process environments now contain OS/interpreter essentials and explicit pass_env/env values, with platform-correct variable identity. README clarifies that plugins are trusted OS programs, not a sandbox. Protocol errors remain failures despite exit code zero, with bounded error retention; direct dispatch now logs registry/audit persistence errors.
 
 Validation: full maintained-source build/vet/internal tests passed, plus plugin/store/app race tests. Regressions exercise actual disk manifest → persisted delivery → replay, legacy casing, reload rollback, invalid fields/identities, user-setting retention and explicit secret forwarding. Production data/configuration/service were not used or changed.
+
+## 2026-11-13T00:55:34+08:00 — Reject synthetic completion during collection finalization
+
+Follow-up invariant checks found that a caller could leave a component running and finalize its round as complete. Finalization now refuses unfinished/failed component evidence, requires a structured-stage timestamp before advancing freshness, and records unfinished partial stages as failures. Missing/closed rounds and wrong epochs no longer report successful component starts. Completion states are validated before writes. No schema change is needed.
+
+Validation: full maintained-source build/vet/internal suite passed. Fault regressions verify rejected finalization leaves both audit and clocks unchanged, partial completion retains explicit failure, and a completed round rejects new stages. This tightens the persisted state machine rather than relying on collector booleans.
