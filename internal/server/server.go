@@ -8,8 +8,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"bili-saver/internal/adapter/teriteri"
@@ -237,35 +235,7 @@ func (s *Server) auth(next http.Handler) http.Handler {
 
 // registerMedia 提供本地媒体流（Range 支持），仅公开 media 子目录的普通文件。
 func (s *Server) registerMedia() {
-	s.mux.HandleFunc("GET /media/", func(w http.ResponseWriter, r *http.Request) {
-		rel := strings.TrimPrefix(r.URL.Path, "/media/")
-		rel = filepath.ToSlash(filepath.Clean("/" + rel))
-		rel = strings.TrimPrefix(rel, "/")
-		if rel == "" || strings.Contains(rel, "..") || !strings.HasPrefix(rel, "media/") {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		// URL 形如 /media/<local_path>，local_path 本身以 media/ 开头
-		full := filepath.Join(s.Deps.Cfg.View().DataDir, filepath.FromSlash(rel))
-		absData, err1 := filepath.Abs(s.Deps.Cfg.View().DataDir)
-		absFull, err2 := filepath.Abs(full)
-		if err1 != nil || err2 != nil || !strings.HasPrefix(absFull, absData+string(filepath.Separator)) {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		mediaRoot, err := filepath.EvalSymlinks(filepath.Join(absData, "media"))
-		physical, err2 := filepath.EvalSymlinks(absFull)
-		if err != nil || err2 != nil || !withinPath(mediaRoot, physical) {
-			http.NotFound(w, r)
-			return
-		}
-		st, err := os.Stat(physical)
-		if err != nil || !st.Mode().IsRegular() {
-			http.NotFound(w, r)
-			return
-		}
-		http.ServeFile(&countingWriter{ResponseWriter: w}, r, absFull)
-	})
+	s.mux.HandleFunc("GET /media/", s.serveMedia)
 }
 
 // countingWriter 统计 /media 下发字节（上传吞吐）。

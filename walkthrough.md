@@ -149,3 +149,9 @@ Validation: full maintained-source build/vet/internal tests passed, plus plugin/
 Follow-up invariant checks found that a caller could leave a component running and finalize its round as complete. Finalization now refuses unfinished/failed component evidence, requires a structured-stage timestamp before advancing freshness, and records unfinished partial stages as failures. Missing/closed rounds and wrong epochs no longer report successful component starts. Completion states are validated before writes. No schema change is needed.
 
 Validation: full maintained-source build/vet/internal suite passed. Fault regressions verify rejected finalization leaves both audit and clocks unchanged, partial completion retains explicit failure, and a completed round rejects new stages. This tightens the persisted state machine rather than relying on collector booleans.
+
+## 2026-11-13T00:59:47+08:00 — Protect private file identities at the public media boundary
+
+Isolated regression tests first reproduced HTTP 200 disclosure when active cookies/config/backups/logs/plugin manifests were configured under media, or private root files were hardlinked into it. Media serving now excludes these known active file identities and configured plugin subtrees, rejects private atomic-write staging names and alternate-stream syntax, and fails closed when identity checks cannot complete. A dedicated module owns the publication checks. Responses retain a verified open handle instead of reopening a checked pathname.
+
+Guest media playback remains public as designed. Range/HEAD, relative archive roots and legitimate literal-dot filenames continue to work. All new security fixtures now pass, including actual Windows hardlinks and a symlink escape. Full maintained-source build/vet/internal tests passed. This is a publication boundary, not isolation from trusted local code copying private bytes. No production files or service were used.

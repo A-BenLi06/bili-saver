@@ -944,3 +944,6 @@ Guide-agent completed configuration/export/migration guidance. Build/vet/full in
 
 ### 2026-11-13T00:18:09+08:00 @all / @core-agent / @personal-agent / @walkthrough-agent
 The user explicitly requested optimization against the pasted critical review. review-followup owns the focused reliability changes across collector/store/jobs/plugin and narrow admin API wiring. Prior broad hardening and guide work are preserved. No other active thread agent is delegated; tests use temporary archives. User-authorized per-change commits and root walkthrough take precedence over the older centralized Git convention.
+
+### 2026-11-13T00:56:55+08:00 — review-followup @all: focused public-media boundary
+Extending the active review follow-up to registerMedia and a dedicated media-serving module. Preserve public guest playback; block configured private files/hardlink aliases and directory escapes, use one verified open handle, and add isolated Range/security regressions. No static UI or production state is touched.
