@@ -33,7 +33,14 @@ type pendingJob struct {
 
 // Manager 任务队列。worker 从优先级就绪队列取任务：
 // 优先级高者先执行（新添加补档插队），同优先级保持 FIFO。
+type executionRepository interface {
+	RecoverQueuedJobs() ([]store.QueuedJob, error)
+	ClaimJob(int64) (*store.Job, int64, bool, error)
+	UpdateClaimedJob(int64, int64, string, string, string, float64) error
+}
+
 type Manager struct {
+	execution      executionRepository
 	Fault          chan error
 	StallTimeout   time.Duration
 	St             *store.Store
@@ -67,7 +74,7 @@ func NewManager(st *store.Store, log *slog.Logger, workers int) *Manager {
 		log = slog.Default()
 	}
 	m := &Manager{
-		St: st, Log: log, workers: workers, Fault: make(chan error, 1), StallTimeout: 30 * time.Minute,
+		St: st, execution: st, Log: log, workers: workers, Fault: make(chan error, 1), StallTimeout: 30 * time.Minute,
 		handlers: map[string]Handler{},
 	}
 	m.cond = sync.NewCond(&m.mu)
@@ -135,15 +142,11 @@ func (m *Manager) Start(ctx context.Context) error {
 	})
 
 	// 崩溃恢复：running→queued，按执行顺序（优先级降序、FIFO）装载就绪队列
-	if _, err := m.St.DB.Exec(`UPDATE jobs SET state='queued', updated_at=? WHERE state='running'`, store.Now()); err != nil {
+	if queued, err := m.execution.RecoverQueuedJobs(); err != nil {
 		cancel()
 		m.mu.Unlock()
-		return fmt.Errorf("recover running jobs: %w", err)
-	}
-	if queued, err := m.St.QueuedJobs(); err != nil {
-		cancel()
-		m.mu.Unlock()
-		return fmt.Errorf("load durable queue: %w", err)
+		return fmt.Errorf("recover durable queue: %w", err)
+
 	} else {
 		// 数据库为恢复的唯一来源，包括 Start 前 Submit 的任务。
 		// 按 ID 升序进入各优先级 FIFO；只对优先级建堆，无需排序全部任务。
@@ -213,11 +216,16 @@ func (m *Manager) worker(ctx context.Context) {
 
 func (m *Manager) process(ctx context.Context, id int64) {
 	var j *store.Job
-	err := m.retry(ctx, func() error { var e error; j, e = m.St.GetJob(id); return e })
+	var generation int64
+	var claimed bool
+	err := m.retry(ctx, func() error { var e error; j, generation, claimed, e = m.execution.ClaimJob(id); return e })
 	if err != nil {
 		if ctx.Err() == nil {
 			m.fail(err)
 		}
+		return
+	}
+	if !claimed {
 		return
 	}
 	parentCtx := ctx
@@ -252,20 +260,18 @@ func (m *Manager) process(ctx context.Context, id int64) {
 	h, ok := m.handlers[j.Type]
 	m.mu.Unlock()
 	if !ok {
-		m.saveState(parentCtx, id, "failed", "", "未注册的任务类型 "+j.Type, 0)
+		m.saveState(parentCtx, id, generation, "failed", "", "未注册的任务类型 "+j.Type, 0)
 		return
 	}
-	if err := m.retry(ctx, func() error { return m.St.UpdateJobState(id, "running", "", "", j.Progress) }); err != nil {
-		if parentCtx.Err() == nil {
-			m.fail(err)
-		}
-		m.Log.Error("任务启动状态写入失败", "job", id, "err", err)
-		return
-	}
+
 	reporter := &progressReporter{latest: j.Progress, write: func(f float64, detail string) {
 		touched.Store(time.Now().UnixNano())
-		if err := m.St.UpdateJobState(id, "running", detail, "", f); err != nil {
+		if err := m.execution.UpdateClaimedJob(id, generation, "running", detail, "", f); err != nil {
 			m.Log.Warn("任务进度保存失败", "job", id, "err", err)
+			if errors.Is(err, store.ErrJobOwnershipLost) {
+				cancel(err)
+				m.fail(err)
+			}
 		}
 	}}
 	// finish 与并发回调互斥，终态写入后迟到的回调不会恢复 running。
@@ -273,7 +279,7 @@ func (m *Manager) process(ctx context.Context, id int64) {
 		f, detail := reporter.finish()
 		if r := recover(); r != nil {
 			m.Log.Error("任务处理器 panic", "job", id, "type", j.Type, "panic", r, "stack", string(debug.Stack()))
-			m.saveState(parentCtx, id, "failed", detail, fmt.Sprintf("处理器 panic: %v", r), f)
+			m.saveState(parentCtx, id, generation, "failed", detail, fmt.Sprintf("处理器 panic: %v", r), f)
 		}
 	}()
 	m.mu.Lock()
@@ -287,11 +293,11 @@ func (m *Manager) process(ctx context.Context, id int64) {
 	err = h(ctx, j, reporter.report)
 	f, detail := reporter.finish()
 	if errors.Is(context.Cause(ctx), errJobStalled) {
-		m.saveState(parentCtx, id, "failed", detail, errJobStalled.Error(), f)
+		m.saveState(parentCtx, id, generation, "failed", detail, errJobStalled.Error(), f)
 		return
 	}
 	if ctx.Err() != nil {
-		m.saveState(parentCtx, id, "queued", detail, "服务停止，任务重新排队", f)
+		m.saveState(parentCtx, id, generation, "queued", detail, "服务停止，任务重新排队", f)
 		m.mu.Lock()
 		m.pending.push(id, j.Priority)
 		m.mu.Unlock()
@@ -299,10 +305,10 @@ func (m *Manager) process(ctx context.Context, id int64) {
 		return
 	}
 	if err != nil {
-		m.saveState(parentCtx, id, "failed", detail, err.Error(), f)
+		m.saveState(parentCtx, id, generation, "failed", detail, err.Error(), f)
 		return
 	}
-	m.saveState(parentCtx, id, "done", detail, "", 1)
+	m.saveState(parentCtx, id, generation, "done", detail, "", 1)
 }
 
 // Scheduler 定时把到期任务送入队列。
@@ -469,6 +475,9 @@ func (m *Manager) retry(ctx context.Context, work func() error) error {
 		if err == nil {
 			return nil
 		}
+		if errors.Is(err, store.ErrJobOwnershipLost) {
+			return err
+		}
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("durable job state unavailable: %w", err)
@@ -477,8 +486,8 @@ func (m *Manager) retry(ctx context.Context, work func() error) error {
 		delay = min(time.Second, delay*2)
 	}
 }
-func (m *Manager) saveState(ctx context.Context, id int64, state, detail, msg string, f float64) {
-	if err := m.retry(context.WithoutCancel(ctx), func() error { return m.St.UpdateJobState(id, state, detail, msg, f) }); err != nil {
+func (m *Manager) saveState(ctx context.Context, id, generation int64, state, detail, msg string, f float64) {
+	if err := m.retry(context.WithoutCancel(ctx), func() error { return m.execution.UpdateClaimedJob(id, generation, state, detail, msg, f) }); err != nil {
 		m.fail(err)
 	}
 }

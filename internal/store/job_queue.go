@@ -28,8 +28,9 @@ type QueuedJob struct {
 	Bvid     string
 }
 
-func (s *Store) QueuedJobs() ([]QueuedJob, error) {
-	rows, err := s.DB.Query(`SELECT id,COALESCE(priority,0),type,
+func (s *Store) QueuedJobs() ([]QueuedJob, error) { return queuedJobs(s.DB) }
+func queuedJobs(db schemaExecutor) ([]QueuedJob, error) {
+	rows, err := db.Query(`SELECT id,COALESCE(priority,0),type,
 		CASE WHEN json_valid(payload_json) AND json_type(payload_json,'$.bvid')='text'
 		THEN json_extract(payload_json,'$.bvid') ELSE '' END
 		FROM jobs WHERE state='queued' ORDER BY id ASC`)

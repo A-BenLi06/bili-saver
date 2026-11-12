@@ -519,8 +519,12 @@ func (s *Store) UpdateJobState(id int64, state, detail, errMsg string, progress 
 	return err
 }
 
+const jobColumns = `id,type,payload_json,state,COALESCE(priority,0),progress,detail,error,created_at,updated_at`
+
 func (s *Store) GetJob(id int64) (*Job, error) {
-	row := s.DB.QueryRow(`SELECT id, type, payload_json, state, COALESCE(priority,0), progress, detail, error, created_at, updated_at FROM jobs WHERE id=?`, id)
+	return scanJob(s.DB.QueryRow(`SELECT `+jobColumns+` FROM jobs WHERE id=?`, id))
+}
+func scanJob(row interface{ Scan(...any) error }) (*Job, error) {
 	var j Job
 	err := row.Scan(&j.ID, &j.Type, &j.PayloadJSON, &j.State, &j.Priority, &j.Progress, &j.Detail, &j.Error, &j.CreatedAt, &j.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {

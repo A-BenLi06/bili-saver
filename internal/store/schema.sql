@@ -495,3 +495,6 @@ CREATE TABLE IF NOT EXISTS collection_components(run_id INTEGER NOT NULL,cid INT
 CREATE TABLE IF NOT EXISTS collection_run_snapshots(run_id INTEGER NOT NULL,cid INTEGER NOT NULL,component TEXT NOT NULL,snapshot_id INTEGER NOT NULL,PRIMARY KEY(run_id,snapshot_id),FOREIGN KEY(run_id,cid,component) REFERENCES collection_components(run_id,cid,component),FOREIGN KEY(snapshot_id) REFERENCES snapshots(id));
 CREATE INDEX IF NOT EXISTS idx_collection_raw_component ON collection_run_snapshots(run_id,cid,component);
 
+
+-- v22: conditional job execution ownership.
+CREATE TABLE IF NOT EXISTS job_claims(job_id INTEGER PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,generation INTEGER NOT NULL CHECK(generation>0));
