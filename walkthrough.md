@@ -171,3 +171,11 @@ Added CONTRIBUTING.md as the development policy, an Unreleased changelog and Edi
 Updated the agent quick reference, coordination gate and README links to use maintained source roots, readonly dependencies, isolated test outputs and current user-authorized per-change commits. Registered workflow-agent ownership; unrelated documentation, performance, scratch and verify-backend.ps1 work is retained unstaged. No tag, push, publication or production restart is part of this change.
 
 Validation: maintained-source readonly build, vet and all internal tests passed; gofmt reports no source paths and git diff --check passed. This documentation commit establishes the policy; following implementation commits will connect the shared checker, development identity and release guards to it.
+
+## 2026-11-14T00:54:56+08:00 — Share the development gate between local work and CI
+
+Added scripts/check.py using only Python's standard library: readonly gofmt inspection, maintained-source build/vet/tests, Python tooling regressions, optional full race tests and git diff whitespace checks. It uses explicit package roots, a CGO-free build, readonly Go dependencies and a configured proxy with a project fallback; Windows can locate the standard user Go installation. The executable returns nonzero immediately after a failed stage. Existing verification/performance scripts remain untouched.
+
+Linux and Windows CI now invoke that same entrypoint, with Linux opting into race checks. Contribution/agent/coordination/README/CI documentation points to the shared command. Four regressions verify nonmutating formatting with real gofmt, runtime/scratch exclusion, failure propagation and opt-in CGO-enabled race execution. The first fixture run exposed Windows newline translation in the test's supposedly formatted file; the fixture now writes exact LF bytes, and the complete gate passes.
+
+Validation: python scripts/check.py passed (build, vet, all internal/cmd tests, four Python regressions and diff checks); actionlint passed for the modified CI workflow. Hosted CI, container execution and remote publication were not run. Production data, configuration, root executable and services are unchanged; unrelated work remains unstaged.

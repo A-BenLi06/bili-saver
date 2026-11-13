@@ -166,9 +166,7 @@ GitHub Release archives and a multi-platform GHCR core image. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```powershell
-go build -mod=readonly ./internal/... ./cmd/...
-go test -mod=readonly -count=1 ./internal/...
-go vet -mod=readonly ./internal/... ./cmd/...
+python scripts/check.py
 ```
 
 模块结构见 ARCHITECTURE.md §4；teriteri 适配层契约依据源码核实，详见 §7。

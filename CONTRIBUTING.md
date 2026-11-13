@@ -39,15 +39,21 @@ prefer the configured proxy, with `https://goproxy.cn,direct` as the project
 fallback. Dependencies are readonly during verification.
 
 ```powershell
-gofmt -l internal cmd  # Must print no paths; format intended edits separately.
-go build -mod=readonly ./internal/... ./cmd/...
-go vet -mod=readonly ./internal/... ./cmd/...
-go test -mod=readonly -count=1 -timeout 5m ./internal/...
-git diff --check
+python scripts/check.py
+python scripts/check.py --race  # Also requires a C compiler.
 ```
 
+The script checks formatting without rewriting files, builds and vets maintained
+Go packages, runs their tests and the Python tooling regressions, and checks diff
+whitespace. The build disables CGO; race mode enables it for the race suite.
+It preserves a configured Go proxy and otherwise uses the project fallback.
+On Windows it can find Go in the standard user installation under
+`%USERPROFILE%/.local/go/bin` when it is absent from PATH. CI calls this same
+entrypoint on Linux and Windows; module verification and packaging smokes are
+additional CI checks. Format intended edits separately before rerunning it.
+
 Changes to concurrent behavior also require the relevant race tests. Linux CI
-runs the full race suite. API/UI changes require an isolated behavioral smoke;
+runs the full gate with `--race`. API/UI changes require an isolated behavioral smoke;
 recovery changes require restart/failure evidence. These additional checks
 supplement the gate. The maintained Go source roots are `internal` and `cmd`;
 the root `./...` pattern can traverse runtime data and scratch trees.

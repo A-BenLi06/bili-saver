@@ -10,3 +10,4 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 ### Added
 
 - Development, version naming and release conventions for future contributions.
+- A shared readonly development gate used by local development and Linux/Windows CI.

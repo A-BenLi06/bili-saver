@@ -5,8 +5,10 @@ runs again against each release tag before any assets or images are published.
 
 ## Continuous integration
 
-`CI` runs formatting checks, module checksum verification, builds, `go vet`, and
-all internal tests on Linux and Windows. Linux also runs the race detector. Both
+`CI` calls `python scripts/check.py` on Linux and Windows; Linux adds `--race`.
+The shared gate checks formatting without rewriting, builds, runs `go vet`, Go
+tests, Python tooling regressions and diff whitespace checks. CI additionally
+verifies module checksums. Both
 systems build, extract, and execute a release archive. A separate container job
 builds the core image and checks its version and ffmpeg. Fork pull requests use
 read-only permissions and do not receive publishing credentials.
@@ -78,9 +80,8 @@ With Go from `go.mod` and Python 3.9 or newer in PATH:
 
 ```powershell
 $env:GOPROXY = 'https://goproxy.cn,direct'
-go build ./internal/... ./cmd/...
-go vet ./internal/... ./cmd/...
-go test -count=1 -timeout 5m ./internal/...
+python scripts/check.py
+python scripts/check.py --race  # Optional locally unless concurrency is affected.
 python scripts/release.py --version 0.2.0-rc.1 --os windows --arch amd64
 ```
 

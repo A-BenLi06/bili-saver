@@ -38,30 +38,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Check formatting
-        run: |
-          unformatted=$(gofmt -l internal cmd)
-          if [[ -n "$unformatted" ]]; then
-            printf 'Run gofmt on:\n%s\n' "$unformatted"
-            exit 1
-          fi
       - name: Verify dependencies
         run: |
           go mod download
           go mod verify
-      - name: Build
+      - name: Development gate
         env:
-          CGO_ENABLED: '0'
-        run: go build ./internal/... ./cmd/...
-      - name: Vet
-        run: go vet ./internal/... ./cmd/...
-      - name: Test
-        run: go test -count=1 -timeout 5m ./internal/...
-      - name: Race detector
-        if: runner.os == 'Linux'
-        env:
-          CGO_ENABLED: '1'
-        run: go test -race -count=1 -timeout 10m ./internal/...
+          RACE_FLAG: ${{ runner.os == 'Linux' && '--race' || '' }}
+        run: python scripts/check.py ${RACE_FLAG:+"$RACE_FLAG"}
       - name: Check release packaging
         env:
           TARGET_OS: ${{ runner.os == 'Windows' && 'windows' || 'linux' }}

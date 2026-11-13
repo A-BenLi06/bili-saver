@@ -84,11 +84,8 @@ Current development, version and commit policy is in
 override the user's per-change commit requirement. The gate is readonly:
 
 ```powershell
-gofmt -l internal cmd  # Must print no paths.
-go build -mod=readonly ./internal/... ./cmd/...
-go vet -mod=readonly ./internal/... ./cmd/...
-go test -mod=readonly -count=1 -timeout 5m ./internal/...
-git diff --check
+python scripts/check.py
+python scripts/check.py --race  # Additional concurrency/race gate; requires a C compiler.
 ```
 
 - 全绿才能置 `done`；不能全绿必须置 `wip` 并写明失败点（其他 agent 依赖此信息决定绕行还是协助）。

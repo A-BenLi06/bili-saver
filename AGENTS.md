@@ -13,11 +13,8 @@ and a root walkthrough.md entry with an actual timestamp and UTC offset.
 ```powershell
 $env:PATH = (Join-Path $env:USERPROFILE '.local/go/bin') + [IO.Path]::PathSeparator + $env:PATH
 $env:GOPROXY = 'https://goproxy.cn,direct'
-gofmt -l internal cmd  # No paths means formatting passed; no rewrite here.
-go build -mod=readonly ./internal/... ./cmd/...
-go vet -mod=readonly ./internal/... ./cmd/...
-go test -mod=readonly -count=1 -timeout 5m ./internal/...
-git diff --check
+python scripts/check.py
+python scripts/check.py --race  # Required for relevant concurrency changes; C compiler needed.
 ```
 
 Use only maintained source roots; root `./...` can scan runtime/scratch trees.
