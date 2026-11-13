@@ -2,27 +2,33 @@
 
 > 本项目有多个 agent 并行开发。改动前先读 [ARCHITECTURE.md](ARCHITECTURE.md)（架构与规划）和本文件。**修改别人区域前先确认现状**——文件可能在你读取后被并行 agent 改动。
 
-## 环境与命令
+## Development policy and commands
 
-```bash
-# Go 工具链（用户级安装，未动系统）：
-export PATH="/c/Users/Ben/.local/go/bin:$PATH"
-export GOPROXY="https://goproxy.cn,direct"   # proxy.golang.org 不可达，必须走镜像
+[CONTRIBUTING.md](CONTRIBUTING.md) is the current development/version policy.
+Use PowerShell 7 on Windows, the Go toolchain in go.mod, Python 3.9+ and Git.
+User instructions override repository defaults, including historical notes about
+centralized Git ownership. Each completed, verified change gets its own commit
+and a root walkthrough.md entry with an actual timestamp and UTC offset.
 
-go build ./...          # 编译
-go vet ./...            # 静态检查
-go test -count=1 ./internal/...   # 全量测试（改动后必须全绿；被并行半成品阻塞时按 COORDINATION §5 按包验证）
-gofmt -w internal cmd   # 提交前格式化
-
-# 本地运行（Windows/Git Bash，服务占 8080）
-./bili-saver.exe -config config.yaml serve      # 后台运行时用 run_in_background
-# 停止旧实例再起新的（端口占用会 bind 失败）：
-powershell -Command "Get-Process bili-saver -ErrorAction SilentlyContinue | Stop-Process -Force"
+```powershell
+$env:PATH = (Join-Path $env:USERPROFILE '.local/go/bin') + [IO.Path]::PathSeparator + $env:PATH
+$env:GOPROXY = 'https://goproxy.cn,direct'
+gofmt -l internal cmd  # No paths means formatting passed; no rewrite here.
+go build -mod=readonly ./internal/... ./cmd/...
+go vet -mod=readonly ./internal/... ./cmd/...
+go test -mod=readonly -count=1 -timeout 5m ./internal/...
+git diff --check
 ```
 
-- 运行数据在 `data/`（SQLite + raw/ + media/ + derived/ + library/）。**不要提交或删除**。
-- 测试插件 `data/plugins/test-echo` 会写 derived_summaries，验证插件链路用。
-- ffmpeg 已在 PATH。Docker 本机不可用（compose 文件就绪但未实测）。
+Use only maintained source roots; root `./...` can scan runtime/scratch trees.
+Build executable smoke binaries with an explicit `-o` path under Temp. Validate
+against a separate archive/configuration and stop only the test process you own.
+Production restarts, version tags, pushes and publication are separate actions.
+
+- Runtime data lives in `data/` (SQLite, raw/media/derived/library). Do not commit
+  or delete it. Preserve unrelated working-tree changes.
+- ffmpeg must be available for media smoke tests. Record unavailable Docker or
+  native-platform checks accurately; do not claim unexecuted checks passed.
 
 ## 红线（违反即破坏产品核心价值）
 

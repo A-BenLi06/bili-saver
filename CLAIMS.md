@@ -488,6 +488,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | active | 2026-11-14T00:44:57+08:00 | User approved the plan and requested execution. Preserve existing identifiers/contracts, unrelated work and production state. No delegated agents or external publication. |
 | CI/CD: .github/**, scripts/release.py, deploy/Dockerfile, .dockerignore, docs/ci-cd.md, README.md, walkthrough.md | ci-agent | done | 2026-11-12T14:35:16.8756881+08:00 | Completed: actionlint, shell/metadata checks, Windows full build/vet/tests, clean HEAD gates and six target archives passed. Docker and remote publishing await GitHub Actions. Unrelated pending work preserved. |
 | 任务慢因修复：taskflow/jobs 协作排发；collector 评论/进度；store 同步建议；app/admin/UI 视频建议接线与验证；levels 单作者回填、plugin UTF-8 | core-agent | done-review | 2026-10-03T14:17:58+08:00 | 完整开关、阶段进度、页边界处理短任务、评论去重与完整性已修复；低活跃建议7/14/30天仅展示。等级单作者单飞/冷却、插件UTF-8、HTTP测试响应关闭均通过；完整门、七包race、18项页面/API全绿，最终PID31180已部署，详见慢因修复报告与顶部交接。 |
 | 运行任务过慢诊断：只读任务/快照/日志与进程采样；docs/performance 诊断报告、本人的 raw | core-agent | done | 2026-10-03T13:44:39+08:00 | 只读诊断完成：4 个不同视频全量评论占满 worker，300ms 全局限速约98%饱和；归档无阶段回调导致0%，FullResyncComments未接线。报告及窗口JSON已交付；无源码/config/data变更，不重启。 |
@@ -954,3 +955,6 @@ Extending the active review follow-up to registerMedia and a dedicated media-ser
 
 ### 2026-11-13T01:06:31+08:00 — review-followup @all: complete
 All scoped code changes and final validation are complete. See the review mapping, walkthrough and recovery guidance before the first upgraded startup. No live deployment or remote publication was performed.
+
+### 2026-11-14T00:44:57+08:00 — workflow-agent @all: start
+Implementing development/release conventions, a shared readonly verification entry point, distinct development build identity and guarded version/tag publication. User authorization includes per-change commits and timestamped root walkthrough entries. Target docs/tooling/CLI version display only; existing field, variable and external names stay intact.

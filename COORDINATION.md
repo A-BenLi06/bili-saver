@@ -74,20 +74,27 @@
 - **开始/完成/放弃 claim** 时各发一条通知。
 - **需要他人区域配合**时留言说明需求，不要直接动手。
 - **读留言**：每次会话开始（动手前）先读未处理的 @自己/@all 消息；处理后把自己的留言标记 `已处理 ✓`（原地编辑）。
-- **时间戳**：一律用 `date '+%Y-%m-%d %H:%M'`（本地）或 `date -u +...`（UTC）实测生成，禁止手估——时间戳是 §6 冲突裁决与 §2 超时判定的依据（多 agent 时钟漂移 +1h 的实例见 [docs/coordination/PITFALLS.md](docs/coordination/PITFALLS.md) P-001；发现自己旧条目时间错误时追加更正条、不改原文）。
+- **时间戳**：使用 PowerShell `[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yyyy-MM-ddTHH:mm:sszzz')` 实测生成，含 UTC 偏移，禁止手估——时间戳是 §6 冲突裁决与 §2 超时判定的依据（多 agent 时钟漂移 +1h 的实例见 [docs/coordination/PITFALLS.md](docs/coordination/PITFALLS.md) P-001；发现自己旧条目时间错误时追加更正条、不改原文）。
 - 消息保留最近 30 天，更早的清理到文件末尾归档区。
 
 ## 5. 验收门（claim 置 done 的前提）
 
-```bash
-export PATH="/c/Users/Ben/.local/go/bin:$PATH" GOPROXY="https://goproxy.cn,direct"
-gofmt -w internal cmd && go vet ./... && go test -count=1 ./internal/...
+Current development, version and commit policy is in
+[CONTRIBUTING.md](CONTRIBUTING.md). Historical exclusive-Git practices do not
+override the user's per-change commit requirement. The gate is readonly:
+
+```powershell
+gofmt -l internal cmd  # Must print no paths.
+go build -mod=readonly ./internal/... ./cmd/...
+go vet -mod=readonly ./internal/... ./cmd/...
+go test -mod=readonly -count=1 -timeout 5m ./internal/...
+git diff --check
 ```
 
 - 全绿才能置 `done`；不能全绿必须置 `wip` 并写明失败点（其他 agent 依赖此信息决定绕行还是协助）。
 - **按包验证**：全量门被他人半成品阻塞时，对自己改动涉及的包单独 build/vet/test，全绿即视为本人改动通过；同时留言 owner 催促，待其收敛后复跑全量复绿才能置 `done`。不得代改他人代码，不得在共享门红着时置 `done`。
 - 涉及 UI/端点的改动：重启服务后用自动化验证（curl/Python 断言关键端点与页面元素；能截图则截图留证），**夜间不等人工**——验证通过即 done，证据写进晨报。
-- **重启服务规则**：杀进程前确认自己的 build 是最新且通过验收（避免用自己未验证的二进制顶掉他人正在调试的实例）；杀完尽快起新实例，缩短服务空窗。
+- **Isolated verification**: use a temporary archive/configuration/port and an explicit Temp binary. Stop only the recorded test PID. Restart production only when the user has authorized deployment; validation alone does not authorize it.
 
 ## 6. 冲突处理优先级
 

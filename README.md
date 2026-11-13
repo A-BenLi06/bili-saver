@@ -162,12 +162,13 @@ Plugin IDs must match their directory names. Unknown manifest fields, invalid id
 
 CI runs on branch pushes and pull requests. Version tags publish cross-platform
 GitHub Release archives and a multi-platform GHCR core image. See
-[CI/CD setup and release instructions](docs/ci-cd.md).
+[CI/CD setup and release instructions](docs/ci-cd.md). Development workflow, version names and new-code conventions are defined in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-```bash
-go build ./...          # 编译
-go test ./internal/...  # 全部测试（含 mock B 站的端到端测试）
-go vet ./...
+```powershell
+go build -mod=readonly ./internal/... ./cmd/...
+go test -mod=readonly -count=1 ./internal/...
+go vet -mod=readonly ./internal/... ./cmd/...
 ```
 
 模块结构见 ARCHITECTURE.md §4；teriteri 适配层契约依据源码核实，详见 §7。
