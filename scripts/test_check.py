@@ -51,6 +51,24 @@ class CheckTests(unittest.TestCase):
         self.assertIn("-mod=readonly", calls[-1])
         self.assertNotIn("./...", calls[-1])
 
+    def test_staged_whitespace_is_rejected_without_rewriting(self):
+        git = check.find_tool("git")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run([git, "init", "--quiet", str(root)], check=True, capture_output=True)
+            source = root / "example.txt"
+            original = b"trailing whitespace  \n"
+            source.write_bytes(original)
+            subprocess.run([git, "-C", str(root), "add", "example.txt"], check=True, capture_output=True)
+            subprocess.run([git, "-C", str(root), "config", "core.whitespace", "trailing-space"], check=True, capture_output=True)
+
+            def quiet(command, root, env):
+                return subprocess.run(command, cwd=root, env=env, check=True, capture_output=True)
+
+            with self.assertRaises(subprocess.CalledProcessError), patch.object(check, "run", side_effect=quiet):
+                check.check_diff(git, root, os.environ)
+            self.assertEqual(source.read_bytes(), original)
+
     def test_entrypoint_reports_failure(self):
         with patch.object(check.sys, "argv", ["check.py"]), \
                 patch.object(check, "run_checks", side_effect=check.CheckError("formatting failed")), \

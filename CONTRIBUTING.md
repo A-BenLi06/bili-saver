@@ -44,8 +44,9 @@ python scripts/check.py --race  # Also requires a C compiler.
 ```
 
 The script checks formatting without rewriting files, builds and vets maintained
-Go packages, runs their tests and the Python tooling regressions, and checks diff
-whitespace. The build disables CGO; race mode enables it for the race suite.
+Go packages, runs their tests and the Python tooling regressions, and checks
+whitespace in both staged and unstaged diffs. The build disables CGO; race mode
+enables it for the race suite.
 It preserves a configured Go proxy and otherwise uses the project fallback.
 On Windows it can find Go in the standard user installation under
 `%USERPROFILE%/.local/go/bin` when it is absent from PATH. CI calls this same

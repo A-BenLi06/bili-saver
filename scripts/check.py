@@ -43,6 +43,11 @@ def check_format(gofmt, root, env):
         raise CheckError("Run gofmt on the intended files before committing:\n" + result.stdout.strip())
 
 
+def check_diff(git, root, env):
+    run([git, "diff", "--check"], root, env)
+    run([git, "diff", "--cached", "--check"], root, env)
+
+
 def run_checks(root=ROOT, race=False):
     go = find_tool("go")
     gofmt = find_tool("gofmt")
@@ -57,7 +62,7 @@ def run_checks(root=ROOT, race=False):
     if race:
         run([go, "test", "-mod=readonly", "-race", "-count=1", "-timeout", "10m", *SOURCE_PACKAGES],
             root, dict(env, CGO_ENABLED="1"))
-    run([git, "diff", "--check"], root, env)
+    check_diff(git, root, env)
 
 
 def main():
