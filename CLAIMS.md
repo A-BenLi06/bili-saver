@@ -3,6 +3,12 @@
 > 使用规则见 [COORDINATION.md](COORDINATION.md)。**动手前先读本文件**；开始工作前登记 claim；留言区处理 @自己/@all 的消息。
 
 ## 晨间交接区（夜间会话结束各 agent 追加；人类 9:00 后从上往下读）
+
+### 2026-11-14T01:14:15+08:00 workflow-agent (done)
+- Implemented the approved development/version plan: CONTRIBUTING, EditorConfig, Unreleased changelog, shared readonly scripts/check.py (optional --race), development Git identity and strict stable/alpha/beta/rc publication checks. Existing identifiers, external contracts and distribution names are retained; new naming rules apply to additions.
+- Full Windows maintained-source build/vet/tests/race and 19 stdlib Python tooling regressions passed. actionlint, documentation links, eight actual workflow-script cases against a local API/recording gh stub, six CGO-free target archives/content/permission/checksum checks, three native build-identity cases and native packaged CI version passed. Evidence: Temp/bili-workflow-20261114-sfby52g5.
+- Changes are committed in separate local units with timestamped root walkthrough entries. No tags, push, real release/image publication, production archive/configuration/executable/service changes, Docker execution or native Linux/macOS execution. Pre-existing raw docs/performance/scratch/verify-backend.ps1 remain unstaged. GitHub Actions and Docker still need their first hosted run after an authorized push; publishing remains separate from deployment.
+
 ### 2026-11-13T01:06:31+08:00 review-followup (done)
 - Completed the pasted critical review's focused reliability follow-up: schema v21 collection evidence/validated freshness, v22 conditional job generations, atomic startup migration chain, unusable seed identity/random bootstrap, transactional plugin registry/durable subscriptions, explicit process environment and private media file-identity checks.
 - Full Windows maintained-source build/vet/internal tests/race suite, six readonly CGO-free cross-builds and an isolated real Windows service/CLI recovery/security smoke passed. QA artifacts: Temp/bili-critical-review-20261113. Review mapping and explicit limits: docs/reviews/2026-11-13-critical-review.md.
@@ -488,7 +494,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
-| Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | active | 2026-11-14T00:44:57+08:00 | User approved the plan and requested execution. Preserve existing identifiers/contracts, unrelated work and production state. No delegated agents or external publication. |
+| Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | done | 2026-11-14T00:44:57+08:00 | Complete: contribution/version policy, shared local/CI gate, development build identity and guarded release workflow. Full build/vet/tests/race, 19 Python regressions, actionlint, eight offline workflow cases and six target archives passed. No production change or external publication. |
 | CI/CD: .github/**, scripts/release.py, deploy/Dockerfile, .dockerignore, docs/ci-cd.md, README.md, walkthrough.md | ci-agent | done | 2026-11-12T14:35:16.8756881+08:00 | Completed: actionlint, shell/metadata checks, Windows full build/vet/tests, clean HEAD gates and six target archives passed. Docker and remote publishing await GitHub Actions. Unrelated pending work preserved. |
 | 任务慢因修复：taskflow/jobs 协作排发；collector 评论/进度；store 同步建议；app/admin/UI 视频建议接线与验证；levels 单作者回填、plugin UTF-8 | core-agent | done-review | 2026-10-03T14:17:58+08:00 | 完整开关、阶段进度、页边界处理短任务、评论去重与完整性已修复；低活跃建议7/14/30天仅展示。等级单作者单飞/冷却、插件UTF-8、HTTP测试响应关闭均通过；完整门、七包race、18项页面/API全绿，最终PID31180已部署，详见慢因修复报告与顶部交接。 |
 | 运行任务过慢诊断：只读任务/快照/日志与进程采样；docs/performance 诊断报告、本人的 raw | core-agent | done | 2026-10-03T13:44:39+08:00 | 只读诊断完成：4 个不同视频全量评论占满 worker，300ms 全局限速约98%饱和；归档无阶段回调导致0%，FullResyncComments未接线。报告及窗口JSON已交付；无源码/config/data变更，不重启。 |
@@ -958,3 +964,6 @@ All scoped code changes and final validation are complete. See the review mappin
 
 ### 2026-11-14T00:44:57+08:00 — workflow-agent @all: start
 Implementing development/release conventions, a shared readonly verification entry point, distinct development build identity and guarded version/tag publication. User authorization includes per-change commits and timestamped root walkthrough entries. Target docs/tooling/CLI version display only; existing field, variable and external names stay intact.
+
+### 2026-11-14T01:14:15+08:00 — workflow-agent @all: complete
+Approved development/version work is complete and the shared gate is green. CONTRIBUTING is the canonical policy; docs/ci-cd.md describes publication wiring and limits. Published release retries stop before image/asset writes; hidden permission 404s require a successful release-list read. Drafts can retry; previews do not update latest. All commits remain local and unrelated pending files are preserved. See the morning handoff and root walkthrough for measured evidence.

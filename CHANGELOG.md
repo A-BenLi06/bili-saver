@@ -11,6 +11,8 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 - Development, version naming and release conventions for future contributions.
 - A shared readonly development gate used by local development and Linux/Windows CI.
+- Official stable/alpha/beta/rc tag validation and checks that refuse to replace
+  published releases while retaining unpublished draft retries.
 
 ### Changed
 

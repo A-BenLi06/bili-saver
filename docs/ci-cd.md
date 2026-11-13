@@ -2,6 +2,8 @@
 
 GitHub Actions validates every branch push and pull request. The same CI workflow
 runs again against each release tag before any assets or images are published.
+Version policy and the development loop are defined in
+[CONTRIBUTING.md](../CONTRIBUTING.md); this page describes the workflow wiring.
 
 ## Continuous integration
 
@@ -21,18 +23,28 @@ its existing Docker Compose source build remains available.
 
 ## Publishing a version
 
-Push the workflow commit to GitHub first. After CI passes on the intended commit,
-create and push a version tag, for example from PowerShell:
+Completed changes are committed independently of releases. Keep their notes in
+[CHANGELOG.md](../CHANGELOG.md) under Unreleased. When a release is authorized,
+prepare dated release/migration notes, pass the gate and use a clean checkout.
+Push the reviewed commit before creating and pushing an annotated version tag,
+for example from PowerShell:
 
 ```powershell
-git tag v0.2.0
+git tag -a v0.2.0 -m 'Release 0.2.0'
 git push origin v0.2.0
 ```
 
-Use `vMAJOR.MINOR.PATCH` for stable releases and a SemVer prerelease such as
-`v0.2.0-rc.1` for previews. Invalid versions, leading-zero numeric identifiers,
-and `+build` metadata are rejected before publishing. Tags select the exact
-source revision; the workflow never creates or moves tags.
+Use `vMAJOR.MINOR.PATCH` for stable releases. Preview channels are restricted to
+lowercase `alpha.N`, `beta.N` and `rc.N`, such as `v0.2.0-rc.1`; N starts at 1.
+Other channels, missing prefixes, leading-zero numeric identifiers and `+build`
+metadata are rejected by the shared parser before publishing. The prefixed tag
+must fit OCI's 128-character limit. Internal archive smokes retain `0.0.0-ci`
+through the existing `--version` packaging interface; it is not an official tag.
+
+Git tags are the official product version source, separate from schema, export
+and plugin versions. Never move or reuse a published version; use a new version
+for a correction. Tags select the exact source revision; the workflow never
+creates or moves them.
 
 After validation, the workflow builds six CGO-free archives:
 
@@ -53,10 +65,20 @@ leave it untouched. Stable tags should be published in ascending version order
 because each successful stable run updates `:latest` and the latest Release.
 
 The GitHub Release is published after the image succeeds. Assets are uploaded
-to a draft before the Release becomes visible. Failed runs can be rerun from
-the Actions page; existing assets are replaced for that same tag. Publishing
-to GHCR and GitHub Releases is not atomic: a late failure can leave a published
-image and a draft Release until the run is retried.
+to a draft before the Release becomes visible. The metadata, image and asset
+jobs each check for an already published release; rerunning cached successful
+jobs cannot bypass that check. Asset replacement with `--clobber` is allowed
+only while the release is a draft. Published releases are refused before image
+or asset writes, including previews. Permission, rate-limit, transport and
+malformed-response failures stop publishing rather than assuming absence.
+After a by-tag 404, the guard also verifies release-list read access, so a
+private repository permission failure cannot masquerade as a missing release.
+
+Failed runs with an unpublished draft can be retried from the Actions page.
+Publishing to GHCR and GitHub Releases is not atomic: a late failure can leave
+an image and a draft Release. Inspect that state before retrying. These checks
+protect workflow retries; they do not lock out manual publication from another
+process or enable repository-side immutable releases automatically.
 
 ## Repository settings
 
@@ -86,7 +108,21 @@ python scripts/release.py --version 0.2.0-rc.1 --os windows --arch amd64
 ```
 
 Archives are written to ignored `dist/`. Other targets use the same script with
-`--os linux|darwin|windows` and `--arch amd64|arm64`. Build the core image with:
+`--os linux|darwin|windows` and `--arch amd64|arm64`; `--output` can place archives
+under Temp. Local packaging does not publish or require a version tag. Without
+linker injection, the CLI displays a development version using Go's embedded
+Git revision and dirty state, falling back to `0.0.0-dev` without VCS metadata.
+Explicit injected versions preserve the existing output and archive names.
+
+The readonly publication guard can also be run separately when a GitHub token
+with contents read permission is available in `GH_TOKEN` or `GITHUB_TOKEN`:
+
+```powershell
+python scripts/release.py --check-publish v0.2.0 --repository owner/repository
+```
+
+It uses the [GitHub release-by-tag API](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name).
+Build the core image with:
 
 ```powershell
 $goVersion = (Get-Content go.mod | Where-Object { $_ -match '^go ' }).Split(' ')[1]
