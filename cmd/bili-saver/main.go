@@ -25,6 +25,7 @@ import (
 	"bili-saver/internal/app"
 	"bili-saver/internal/archiveguard"
 	"bili-saver/internal/archiveops"
+	"bili-saver/internal/buildinfo"
 	"bili-saver/internal/config"
 	"bili-saver/internal/jobs"
 	"bili-saver/internal/logging"
@@ -36,7 +37,7 @@ import (
 	"github.com/skip2/go-qrcode"
 )
 
-var version = "0.1.0"
+var version = "dev"
 
 type commandFailure struct{ err error }
 
@@ -74,7 +75,7 @@ func run() {
 		os.Exit(2)
 	}
 	if args[0] == "version" {
-		fmt.Println("bili-saver", version)
+		fmt.Println("bili-saver", buildinfo.Version(version))
 		return
 	}
 	if args[0] == "restore" {
@@ -174,7 +175,7 @@ func run() {
 }
 
 func usage() {
-	fmt.Print(`bili-saver ` + version + ` —— Bilibili 补档机
+	fmt.Print(`bili-saver ` + buildinfo.Version(version) + ` —— Bilibili 补档机
 
 用法:
   bili-saver [-config 文件] <命令> [参数]

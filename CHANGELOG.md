@@ -11,3 +11,8 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 - Development, version naming and release conventions for future contributions.
 - A shared readonly development gate used by local development and Linux/Windows CI.
+
+### Changed
+
+- Unstamped CLI builds display a development version and available Git revision,
+  instead of an old release literal. Injected release versions keep their format.
