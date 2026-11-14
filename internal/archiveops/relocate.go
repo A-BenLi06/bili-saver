@@ -30,8 +30,8 @@ func relocatePaths(ctx context.Context, stage, oldRoot, destination string) erro
 		return err
 	}
 	defer db.Close()
-	var version int
-	if err = db.QueryRowContext(ctx, `SELECT CAST(v AS INTEGER) FROM schema_meta WHERE k='schema'`).Scan(&version); err != nil {
+	version, err := readArchiveSchema(ctx, db)
+	if err != nil {
 		return err
 	}
 	if version > store.SchemaVersion {

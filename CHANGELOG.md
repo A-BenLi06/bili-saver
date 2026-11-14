@@ -42,3 +42,5 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
   93.6%-97.6%; this is allocation volume, not a peak-memory or production-speed claim.
 - Journey evidence now includes a reconstructable maintained-source snapshot,
   content inventory and toolchain/environment identity.
+- Offline check/backup/restore reject malformed or negative schema markers
+  consistently with application startup instead of coercing them with SQL CAST.

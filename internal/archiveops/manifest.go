@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"bili-saver/internal/store"
@@ -108,6 +109,18 @@ func writeJSON(path string, value any) error {
 	return f.Sync()
 }
 func timestamp() string { return time.Now().UTC().Format(time.RFC3339) }
+
+func readArchiveSchema(ctx context.Context, db *sql.DB) (int, error) {
+	var raw string
+	if err := db.QueryRowContext(ctx, `SELECT v FROM schema_meta WHERE k='schema'`).Scan(&raw); err != nil {
+		return 0, err
+	}
+	version, err := strconv.Atoi(raw)
+	if err != nil || version < 0 {
+		return 0, fmt.Errorf("invalid archive schema version %q", raw)
+	}
+	return version, nil
+}
 
 func readManifest(root string) (Manifest, error) {
 	var m Manifest

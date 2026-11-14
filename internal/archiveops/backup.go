@@ -92,7 +92,7 @@ func backupLocked(ctx context.Context, root, destination string, startup ...*con
 		return nil, err
 	}
 	m := &Manifest{Version: FormatVersion, Purpose: "private-backup", Sensitive: true, CreatedAt: timestamp(), Files: []File{}}
-	if err = db.QueryRowContext(ctx, `SELECT CAST(v AS INTEGER) FROM schema_meta WHERE k='schema'`).Scan(&m.Schema); err != nil {
+	if m.Schema, err = readArchiveSchema(ctx, db); err != nil {
 		return nil, err
 	}
 	keys := []string{"bili-saver.db"}
@@ -337,8 +337,8 @@ func verifyBackupWithBuffer(ctx context.Context, root string, m Manifest, buffer
 		return err
 	}
 	defer db.Close()
-	var schema int
-	if err = db.QueryRowContext(ctx, `SELECT CAST(v AS INTEGER) FROM schema_meta WHERE k='schema'`).Scan(&schema); err != nil {
+	schema, err := readArchiveSchema(ctx, db)
+	if err != nil {
 		return err
 	}
 	if schema > store.SchemaVersion || schema != m.Schema {

@@ -55,7 +55,7 @@ func checkLocked(ctx context.Context, root string) (*Report, error) {
 	}
 	defer db.Close()
 	r := &Report{Issues: []Issue{}}
-	if err = db.QueryRowContext(ctx, `SELECT CAST(v AS INTEGER) FROM schema_meta WHERE k='schema'`).Scan(&r.Schema); err != nil {
+	if r.Schema, err = readArchiveSchema(ctx, db); err != nil {
 		return nil, err
 	}
 	rows, err := db.QueryContext(ctx, `PRAGMA quick_check`)
