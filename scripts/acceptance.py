@@ -6,6 +6,7 @@ test execution, including setup; they are not product performance benchmarks.
 
 import argparse
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,8 +14,30 @@ import platform
 import re
 import subprocess
 import sys
+import zipfile
 
 from check import ROOT, find_tool
+
+
+def source_snapshot(root, output, git, env):
+    result = capture([git, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+                      "--", "internal", "cmd", "scripts", "go.mod", "go.sum"], root, env)
+    result.check_returncode()
+    inventory = {}
+    with zipfile.ZipFile(output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(set(result.stdout.split("\0")) - {""}):
+            path = root / name
+            if path.is_symlink():
+                raise ValueError(f"Source snapshot refuses symbolic links: {name}")
+            if not path.is_file():
+                continue  # A tracked deletion must remain absent in the snapshot.
+            body = path.read_bytes()
+            inventory[name] = hashlib.sha256(body).hexdigest()
+            archive.writestr(name, body)
+    encoded = json.dumps(inventory, sort_keys=True, indent=2).encode("utf-8")
+    (output / "source-inventory.json").write_bytes(encoded)
+    return {"archive": "source.zip", "inventory": "source-inventory.json",
+            "sha256": hashlib.sha256(encoded).hexdigest()}
 
 
 def passed_tests(events, package, expected):
@@ -53,6 +76,9 @@ def run(root, suite, output):
         raise ValueError("Unsupported or empty journey manifest")
     go, git = find_tool("go"), find_tool("git")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    removed = sorted(key for key in env if key.startswith("BILI_SAVER_"))
+    for key in removed:
+        del env[key]
     env.setdefault("GOPROXY", "https://goproxy.cn,direct")
     output.mkdir(parents=True, exist_ok=False)
     revision = capture([git, "rev-parse", "HEAD"], root, env)
@@ -67,6 +93,10 @@ def run(root, suite, output):
         "go": capture([go, "version"], root, env).stdout.strip(),
         "configuration": "isolated per-test fixtures; no live Bilibili calls",
         "suite": manifest, "journeys": [],
+        "source": source_snapshot(root, output, git, env),
+        "excluded_ambient_overrides": removed,
+        "go_environment": capture([go, "env", "-json", "GOOS", "GOARCH", "CGO_ENABLED",
+                                   "GOFLAGS", "GOPROXY", "GOTOOLCHAIN"], root, env).stdout,
         "measurement": "behavioral assertions; elapsed values are not benchmarks",
     }
     for index, journey in enumerate(manifest["journeys"], 1):
