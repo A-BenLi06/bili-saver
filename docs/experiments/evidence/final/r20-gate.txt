@@ -1,0 +1,100 @@
++ C:\Users\Ben\.local\go\bin\gofmt.exe -l internal cmd
++ C:\Users\Ben\.local\go\bin\go.exe build -mod=readonly ./internal/... ./cmd/...
++ C:\Users\Ben\.local\go\bin\go.exe vet -mod=readonly ./internal/... ./cmd/...
++ C:\Users\Ben\.local\go\bin\go.exe test -mod=readonly -count=1 -timeout 5m ./internal/... ./cmd/...
+ok  	bili-saver/internal/adapter/teriteri	1.782s
+ok  	bili-saver/internal/adapter/teriteriadmin	0.166s
+ok  	bili-saver/internal/app	3.704s
+ok  	bili-saver/internal/archiveguard	0.095s
+ok  	bili-saver/internal/archiveops	7.079s
+ok  	bili-saver/internal/archivepath	0.094s
+ok  	bili-saver/internal/assets	6.339s
+ok  	bili-saver/internal/biliapi	0.247s
+ok  	bili-saver/internal/bilicats	0.077s
+ok  	bili-saver/internal/buildinfo	0.105s
+ok  	bili-saver/internal/card	0.778s
+ok  	bili-saver/internal/collector	5.342s
+ok  	bili-saver/internal/config	0.233s
+ok  	bili-saver/internal/dmproto	0.082s
+ok  	bili-saver/internal/downloader	5.672s
+ok  	bili-saver/internal/fileio	0.234s
+ok  	bili-saver/internal/images	0.625s
+ok  	bili-saver/internal/jobs	1.453s
+ok  	bili-saver/internal/levels	0.368s
+ok  	bili-saver/internal/logging	0.092s
+ok  	bili-saver/internal/media	4.241s
+ok  	bili-saver/internal/metrics	0.108s
+ok  	bili-saver/internal/nodeauth	0.325s
+ok  	bili-saver/internal/plugin	1.578s
+ok  	bili-saver/internal/resolver	0.064s
+ok  	bili-saver/internal/server	2.105s
+ok  	bili-saver/internal/store	4.415s
+ok  	bili-saver/internal/sysres	0.240s
+?   	bili-saver/internal/taskflow	[no test files]
+?   	bili-saver/internal/teriteriweb	[no test files]
+?   	bili-saver/cmd/bili-saver	[no test files]
+?   	bili-saver/cmd/card-demo	[no test files]
++ C:\Python314\python.exe -B -m unittest discover -s scripts -p test_*.py -v
+test_named_test_must_actually_pass (test_acceptance.AcceptanceTests.test_named_test_must_actually_pass) ... ok
+test_snapshot_distinguishes_dirty_contents_and_excludes_runtime (test_acceptance.AcceptanceTests.test_snapshot_distinguishes_dirty_contents_and_excludes_runtime) ... ok
+test_build_failure_stops_later_checks (test_check.CheckTests.test_build_failure_stops_later_checks) ... ok
+test_entrypoint_reports_failure (test_check.CheckTests.test_entrypoint_reports_failure) ... ok
+test_format_failure_preserves_source_and_ignores_runtime_data (test_check.CheckTests.test_format_failure_preserves_source_and_ignores_runtime_data) ... ok
+test_race_is_opt_in_and_enables_cgo (test_check.CheckTests.test_race_is_opt_in_and_enables_cgo) ... ok
+test_staged_whitespace_is_rejected_without_rewriting (test_check.CheckTests.test_staged_whitespace_is_rejected_without_rewriting) ... ok
+test_absent_release_is_allowed (test_release.PublicationTests.test_absent_release_is_allowed) ... ok
+test_cli_returns_nonzero_before_packaging_when_publication_is_rejected (test_release.PublicationTests.test_cli_returns_nonzero_before_packaging_when_publication_is_rejected) ... ok
+test_draft_retry_is_allowed (test_release.PublicationTests.test_draft_retry_is_allowed) ... ok
+test_http_and_transport_errors_fail_closed (test_release.PublicationTests.test_http_and_transport_errors_fail_closed) ... ok
+test_invalid_tag_or_missing_token_never_sends_request (test_release.PublicationTests.test_invalid_tag_or_missing_token_never_sends_request) ... ok
+test_malformed_or_wrong_release_fails_closed (test_release.PublicationTests.test_malformed_or_wrong_release_fails_closed) ... ok
+test_missing_release_requires_readable_release_listing (test_release.PublicationTests.test_missing_release_requires_readable_release_listing) ... ok
+test_published_release_cannot_be_replaced (test_release.PublicationTests.test_published_release_cannot_be_replaced) ... ok
+test_invalid_official_names (test_release.VersionTests.test_invalid_official_names) ... ok
+test_invalid_repository (test_release.VersionTests.test_invalid_repository) ... ok
+test_local_packaging_versions_remain_compatible (test_release.VersionTests.test_local_packaging_versions_remain_compatible) ... ok
+test_oci_tag_length_limit (test_release.VersionTests.test_oci_tag_length_limit) ... ok
+test_official_stable_and_preview_tags (test_release.VersionTests.test_official_stable_and_preview_tags) ... ok
+test_preview_never_updates_latest (test_release.VersionTests.test_preview_never_updates_latest) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.540s
+
+OK
++ C:\Users\Ben\.local\go\bin\go.exe test -mod=readonly -race -count=1 -timeout 10m ./internal/... ./cmd/...
+ok  	bili-saver/internal/adapter/teriteri	14.372s
+ok  	bili-saver/internal/adapter/teriteriadmin	1.844s
+ok  	bili-saver/internal/app	24.632s
+ok  	bili-saver/internal/archiveguard	1.138s
+ok  	bili-saver/internal/archiveops	29.931s
+ok  	bili-saver/internal/archivepath	1.125s
+ok  	bili-saver/internal/assets	11.824s
+ok  	bili-saver/internal/biliapi	1.229s
+ok  	bili-saver/internal/bilicats	1.103s
+ok  	bili-saver/internal/buildinfo	1.084s
+ok  	bili-saver/internal/card	8.422s
+ok  	bili-saver/internal/collector	22.441s
+ok  	bili-saver/internal/config	1.211s
+ok  	bili-saver/internal/dmproto	1.119s
+ok  	bili-saver/internal/downloader	7.019s
+ok  	bili-saver/internal/fileio	1.172s
+ok  	bili-saver/internal/images	3.287s
+ok  	bili-saver/internal/jobs	14.604s
+ok  	bili-saver/internal/levels	2.847s
+ok  	bili-saver/internal/logging	1.120s
+ok  	bili-saver/internal/media	12.886s
+ok  	bili-saver/internal/metrics	1.182s
+ok  	bili-saver/internal/nodeauth	2.795s
+ok  	bili-saver/internal/plugin	19.904s
+ok  	bili-saver/internal/resolver	1.138s
+ok  	bili-saver/internal/server	12.191s
+ok  	bili-saver/internal/store	41.560s
+ok  	bili-saver/internal/sysres	1.313s
+?   	bili-saver/internal/taskflow	[no test files]
+?   	bili-saver/internal/teriteriweb	[no test files]
+?   	bili-saver/cmd/bili-saver	[no test files]
+?   	bili-saver/cmd/card-demo	[no test files]
++ "C:\Program Files\Git\cmd\git.EXE" diff --check
+warning: in the working copy of 'scripts/acceptance.json', CRLF will be replaced by LF the next time Git touches it
++ "C:\Program Files\Git\cmd\git.EXE" diff --cached --check
+Development gate passed.

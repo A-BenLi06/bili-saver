@@ -9,9 +9,13 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 ### Added
 
+- Journey evidence now includes a reconstructable maintained-source snapshot,
+  content inventory and toolchain/environment identity.
+- Repeatable core journeys now exercise real HTTP add/collection and failure/retry,
+  full-App settings reopen and tiered multi-part/history/backlog recovery.
+
 - A configurable local journey acceptance runner retaining raw test events,
   revision/environment metadata and explicit coverage limits.
-
 - Development, version naming and release conventions for future contributions.
 - A shared readonly development gate used by local development and Linux/Windows CI.
 - Official stable/alpha/beta/rc tag validation and checks that refuse to replace
@@ -35,12 +39,11 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 - Source enumeration now surfaces child enqueue and completion-write failures,
   retaining once-only sources for retry when required jobs were not scheduled.
 
+- Offline check/backup/restore reject malformed or negative schema markers
+  consistently with application startup instead of coercing them with SQL CAST.
+
 ### Performance
 
 - Private backup/restore reuse operation-owned copy and SHA-256 workspace.
   Fixed warm 10/100/500-file backup experiments reduced allocated bytes by
   93.6%-97.6%; this is allocation volume, not a peak-memory or production-speed claim.
-- Journey evidence now includes a reconstructable maintained-source snapshot,
-  content inventory and toolchain/environment identity.
-- Offline check/backup/restore reject malformed or negative schema markers
-  consistently with application startup instead of coercing them with SQL CAST.

@@ -1,0 +1,14 @@
+=== RUN   TestAddCollectionJourney
+2026/11/15 04:11:01 INFO 仅一次模式：已完成首次同步，停止监控 source="视频 BV1xx411c7mD"
+2026/11/15 04:11:01 INFO 源同步完成 source="视频 BV1xx411c7mD" 视频数=1 本轮归档=1
+2026/11/15 04:11:01 INFO 归档视频 bvid=BV1xx411c7mD title="Journey collection"
+2026/11/15 04:11:01 INFO 评论FTS索引补齐 bvid=BV1xx411c7mD 新增=1
+--- PASS: TestAddCollectionJourney (0.43s)
+=== RUN   TestVisibleFailureHTTPRetryJourney
+2026/11/15 04:11:01 INFO 仅一次模式：已完成首次同步，停止监控 source="视频 BV1xx411c7mD"
+2026/11/15 04:11:01 INFO 源同步完成 source="视频 BV1xx411c7mD" 视频数=1 本轮归档=1
+2026/11/15 04:11:01 INFO 归档视频 bvid=BV1xx411c7mD title="Journey collection"
+2026/11/15 04:11:02 INFO 评论FTS索引补齐 bvid=BV1xx411c7mD 新增=1
+--- PASS: TestVisibleFailureHTTPRetryJourney (0.45s)
+PASS
+ok  	bili-saver/internal/app	1.957s

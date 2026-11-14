@@ -1,0 +1,136 @@
+{"Time":"2026-11-15T04:17:10.3109084+08:00","Action":"start","Package":"bili-saver/internal/archiveops"}
+{"Time":"2026-11-15T04:17:10.3691505+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRelocateRejectsOriginalOverlap"}
+{"Time":"2026-11-15T04:17:10.3696802+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRelocateRejectsOriginalOverlap","Output":"=== RUN   TestRelocateRejectsOriginalOverlap\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.5007509+08:00","Action":"start","Package":"bili-saver/internal/app"}
+{"Time":"2026-11-15T04:17:10.5533337+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRelocateRejectsOriginalOverlap","Output":"--- PASS: TestRelocateRejectsOriginalOverlap (0.18s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.5533337+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRelocateRejectsOriginalOverlap","Elapsed":0.18}
+{"Time":"2026-11-15T04:17:10.5533337+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestBackupPreservesNestedPluginMedia"}
+{"Time":"2026-11-15T04:17:10.5533337+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestBackupPreservesNestedPluginMedia","Output":"=== RUN   TestBackupPreservesNestedPluginMedia\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.5726941+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestContradictoryEmptySourceRetainsMonitoring"}
+{"Time":"2026-11-15T04:17:10.5726941+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestContradictoryEmptySourceRetainsMonitoring","Output":"=== RUN   TestContradictoryEmptySourceRetainsMonitoring\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6221452+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestContradictoryEmptySourceRetainsMonitoring","Output":"--- PASS: TestContradictoryEmptySourceRetainsMonitoring (0.05s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6221452+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestContradictoryEmptySourceRetainsMonitoring","Elapsed":0.05}
+{"Time":"2026-11-15T04:17:10.6226771+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney"}
+{"Time":"2026-11-15T04:17:10.6226771+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney","Output":"=== RUN   TestSourceFailureRetryJourney\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6226771+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive"}
+{"Time":"2026-11-15T04:17:10.6226771+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive","Output":"=== RUN   TestSourceFailureRetryJourney/new-archive\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6513197+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.6513197+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.6576653+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive","Output":"--- PASS: TestSourceFailureRetryJourney/new-archive (0.04s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6576653+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/new-archive","Elapsed":0.04}
+{"Time":"2026-11-15T04:17:10.6576653+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive"}
+{"Time":"2026-11-15T04:17:10.6576653+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive","Output":"=== RUN   TestSourceFailureRetryJourney/existing-archive\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6835762+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.6835762+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.6893457+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive","Output":"--- PASS: TestSourceFailureRetryJourney/existing-archive (0.03s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.6893457+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-archive","Elapsed":0.03}
+{"Time":"2026-11-15T04:17:10.6893457+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats"}
+{"Time":"2026-11-15T04:17:10.6893457+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats","Output":"=== RUN   TestSourceFailureRetryJourney/existing-stats\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7108232+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.7108232+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.7180923+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats","Output":"--- PASS: TestSourceFailureRetryJourney/existing-stats (0.03s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7180923+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/existing-stats","Elapsed":0.03}
+{"Time":"2026-11-15T04:17:10.7180923+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned"}
+{"Time":"2026-11-15T04:17:10.7180923+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned","Output":"=== RUN   TestSourceFailureRetryJourney/personal_scanned\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7291272+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestBackupPreservesNestedPluginMedia","Output":"--- PASS: TestBackupPreservesNestedPluginMedia (0.18s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7291272+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestBackupPreservesNestedPluginMedia","Elapsed":0.18}
+{"Time":"2026-11-15T04:17:10.7296448+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides"}
+{"Time":"2026-11-15T04:17:10.7296448+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides","Output":"=== RUN   TestRestoreSafetySurvivesRuntimeOverrides\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7296448+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/data-only"}
+{"Time":"2026-11-15T04:17:10.7296448+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/data-only","Output":"=== RUN   TestRestoreSafetySurvivesRuntimeOverrides/data-only\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7425465+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.7425465+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.7486799+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned","Output":"--- PASS: TestSourceFailureRetryJourney/personal_scanned (0.03s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7491941+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/personal_scanned","Elapsed":0.03}
+{"Time":"2026-11-15T04:17:10.7491941+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at"}
+{"Time":"2026-11-15T04:17:10.7491941+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at","Output":"=== RUN   TestSourceFailureRetryJourney/last_sync_at\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.7696682+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.7728504+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.778189+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at","Output":"--- PASS: TestSourceFailureRetryJourney/last_sync_at (0.03s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.778189+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/last_sync_at","Elapsed":0.03}
+{"Time":"2026-11-15T04:17:10.778189+08:00","Action":"run","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch"}
+{"Time":"2026-11-15T04:17:10.7787006+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch","Output":"=== RUN   TestSourceFailureRetryJourney/watch\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.8034397+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch","Output":"2026/11/15 04:17:10 INFO 仅一次模式：已完成首次同步，停止监控 source=\"once fixture\"\n"}
+{"Time":"2026-11-15T04:17:10.8034397+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch","Output":"2026/11/15 04:17:10 INFO 源同步完成 source=\"once fixture\" 视频数=1 本轮归档=1\n"}
+{"Time":"2026-11-15T04:17:10.8105115+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch","Output":"--- PASS: TestSourceFailureRetryJourney/watch (0.03s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.8105115+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney/watch","Elapsed":0.03}
+{"Time":"2026-11-15T04:17:10.8105115+08:00","Action":"output","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney","Output":"--- PASS: TestSourceFailureRetryJourney (0.19s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.8105115+08:00","Action":"pass","Package":"bili-saver/internal/app","Test":"TestSourceFailureRetryJourney","Elapsed":0.19}
+{"Time":"2026-11-15T04:17:10.8105115+08:00","Action":"output","Package":"bili-saver/internal/app","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.8142735+08:00","Action":"output","Package":"bili-saver/internal/app","Output":"ok  \tbili-saver/internal/app\t0.314s\n"}
+{"Time":"2026-11-15T04:17:10.8142735+08:00","Action":"pass","Package":"bili-saver/internal/app","Elapsed":0.314}
+{"Time":"2026-11-15T04:17:10.8989182+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/data-only","Output":"--- PASS: TestRestoreSafetySurvivesRuntimeOverrides/data-only (0.17s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:10.8989182+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/data-only","Elapsed":0.17}
+{"Time":"2026-11-15T04:17:10.8989182+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/config-aware"}
+{"Time":"2026-11-15T04:17:10.8989182+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/config-aware","Output":"=== RUN   TestRestoreSafetySurvivesRuntimeOverrides/config-aware\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/config-aware","Output":"--- PASS: TestRestoreSafetySurvivesRuntimeOverrides/config-aware (0.27s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides/config-aware","Elapsed":0.27}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides","Output":"--- PASS: TestRestoreSafetySurvivesRuntimeOverrides (0.44s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRestoreSafetySurvivesRuntimeOverrides","Elapsed":0.44}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestBackupRejectsExternalPluginOverlap"}
+{"Time":"2026-11-15T04:17:11.1733636+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestBackupRejectsExternalPluginOverlap","Output":"=== RUN   TestBackupRejectsExternalPluginOverlap\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.2119487+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestBackupRejectsExternalPluginOverlap","Output":"--- PASS: TestBackupRejectsExternalPluginOverlap (0.04s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.2128401+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestBackupRejectsExternalPluginOverlap","Elapsed":0.04}
+{"Time":"2026-11-15T04:17:11.2128401+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestCheckDetectsForeignKeyDamageWithoutRepair"}
+{"Time":"2026-11-15T04:17:11.2128401+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCheckDetectsForeignKeyDamageWithoutRepair","Output":"=== RUN   TestCheckDetectsForeignKeyDamageWithoutRepair\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.2603846+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCheckDetectsForeignKeyDamageWithoutRepair","Output":"--- PASS: TestCheckDetectsForeignKeyDamageWithoutRepair (0.05s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.2603846+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestCheckDetectsForeignKeyDamageWithoutRepair","Elapsed":0.05}
+{"Time":"2026-11-15T04:17:11.2603846+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestManifestRequiresOneCompleteDocument"}
+{"Time":"2026-11-15T04:17:11.2603846+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestManifestRequiresOneCompleteDocument","Output":"=== RUN   TestManifestRequiresOneCompleteDocument\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.3306516+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestManifestRequiresOneCompleteDocument","Output":"--- PASS: TestManifestRequiresOneCompleteDocument (0.07s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.3306516+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestManifestRequiresOneCompleteDocument","Elapsed":0.07}
+{"Time":"2026-11-15T04:17:11.3306516+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestCanceledRecoveryNeverPublishes"}
+{"Time":"2026-11-15T04:17:11.3306516+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCanceledRecoveryNeverPublishes","Output":"=== RUN   TestCanceledRecoveryNeverPublishes\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.4309096+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCanceledRecoveryNeverPublishes","Output":"--- PASS: TestCanceledRecoveryNeverPublishes (0.10s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.4309096+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestCanceledRecoveryNeverPublishes","Elapsed":0.1}
+{"Time":"2026-11-15T04:17:11.4309096+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestMissingMediaIsDiagnosedWithoutOriginRepair"}
+{"Time":"2026-11-15T04:17:11.4309096+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestMissingMediaIsDiagnosedWithoutOriginRepair","Output":"=== RUN   TestMissingMediaIsDiagnosedWithoutOriginRepair\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.4736683+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestMissingMediaIsDiagnosedWithoutOriginRepair","Output":"--- PASS: TestMissingMediaIsDiagnosedWithoutOriginRepair (0.04s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.4736683+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestMissingMediaIsDiagnosedWithoutOriginRepair","Elapsed":0.04}
+{"Time":"2026-11-15T04:17:11.4736683+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestCorruptGzipIsDiagnosedWithoutRepair"}
+{"Time":"2026-11-15T04:17:11.4736683+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCorruptGzipIsDiagnosedWithoutRepair","Output":"=== RUN   TestCorruptGzipIsDiagnosedWithoutRepair\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestCorruptGzipIsDiagnosedWithoutRepair","Output":"--- PASS: TestCorruptGzipIsDiagnosedWithoutRepair (0.04s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestCorruptGzipIsDiagnosedWithoutRepair","Elapsed":0.04}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers"}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers","Output":"=== RUN   TestRecoveryJourneyTiers\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/small"}
+{"Time":"2026-11-15T04:17:11.518442+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/small","Output":"=== RUN   TestRecoveryJourneyTiers/small\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.6893257+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/small","Output":"--- PASS: TestRecoveryJourneyTiers/small (0.17s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:11.6893257+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/small","Elapsed":0.17}
+{"Time":"2026-11-15T04:17:11.6893257+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/typical"}
+{"Time":"2026-11-15T04:17:11.6893257+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/typical","Output":"=== RUN   TestRecoveryJourneyTiers/typical\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:12.0902673+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/typical","Output":"--- PASS: TestRecoveryJourneyTiers/typical (0.40s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:12.0902673+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/typical","Elapsed":0.4}
+{"Time":"2026-11-15T04:17:12.0902673+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/stress"}
+{"Time":"2026-11-15T04:17:12.0902673+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/stress","Output":"=== RUN   TestRecoveryJourneyTiers/stress\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/stress","Output":"--- PASS: TestRecoveryJourneyTiers/stress (1.60s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers/stress","Elapsed":1.6}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers","Output":"--- PASS: TestRecoveryJourneyTiers (2.17s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRecoveryJourneyTiers","Elapsed":2.17}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict","Output":"=== RUN   TestOfflineSchemaIdentityIsStrict\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/22junk"}
+{"Time":"2026-11-15T04:17:13.6888206+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/22junk","Output":"=== RUN   TestOfflineSchemaIdentityIsStrict/22junk\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.7423712+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/22junk","Output":"--- PASS: TestOfflineSchemaIdentityIsStrict/22junk (0.05s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.7423712+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/22junk","Elapsed":0.05}
+{"Time":"2026-11-15T04:17:13.7423712+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/not-a-version"}
+{"Time":"2026-11-15T04:17:13.7423712+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/not-a-version","Output":"=== RUN   TestOfflineSchemaIdentityIsStrict/not-a-version\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.7950852+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/not-a-version","Output":"--- PASS: TestOfflineSchemaIdentityIsStrict/not-a-version (0.05s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.7954296+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/not-a-version","Elapsed":0.05}
+{"Time":"2026-11-15T04:17:13.7954296+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/-1"}
+{"Time":"2026-11-15T04:17:13.7954296+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/-1","Output":"=== RUN   TestOfflineSchemaIdentityIsStrict/-1\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.8469451+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/-1","Output":"--- PASS: TestOfflineSchemaIdentityIsStrict/-1 (0.05s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.8475917+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/-1","Elapsed":0.05}
+{"Time":"2026-11-15T04:17:13.8475917+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/1.5"}
+{"Time":"2026-11-15T04:17:13.8475917+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/1.5","Output":"=== RUN   TestOfflineSchemaIdentityIsStrict/1.5\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/1.5","Output":"--- PASS: TestOfflineSchemaIdentityIsStrict/1.5 (0.06s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict/1.5","Elapsed":0.06}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict","Output":"--- PASS: TestOfflineSchemaIdentityIsStrict (0.21s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestOfflineSchemaIdentityIsStrict","Elapsed":0.21}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"run","Package":"bili-saver/internal/archiveops","Test":"TestRestoreRejectsHashConsistentInvalidSchema"}
+{"Time":"2026-11-15T04:17:13.9033468+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreRejectsHashConsistentInvalidSchema","Output":"=== RUN   TestRestoreRejectsHashConsistentInvalidSchema\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.9977433+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Test":"TestRestoreRejectsHashConsistentInvalidSchema","Output":"--- PASS: TestRestoreRejectsHashConsistentInvalidSchema (0.09s)\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:13.9985967+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Test":"TestRestoreRejectsHashConsistentInvalidSchema","Elapsed":0.09}
+{"Time":"2026-11-15T04:17:13.9985967+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Output":"PASS\n","OutputType":"frame"}
+{"Time":"2026-11-15T04:17:14.0029812+08:00","Action":"output","Package":"bili-saver/internal/archiveops","Output":"ok  \tbili-saver/internal/archiveops\t3.692s\n"}
+{"Time":"2026-11-15T04:17:14.0029812+08:00","Action":"pass","Package":"bili-saver/internal/archiveops","Elapsed":3.692}

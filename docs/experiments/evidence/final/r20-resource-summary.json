@@ -1,0 +1,68 @@
+[
+  {
+    "files": 10,
+    "groups": {
+      "period": {
+        "samples": 5,
+        "median_ns": 57403200,
+        "median_B": 8718008,
+        "min_ns": 53782750,
+        "max_ns": 80088950
+      },
+      "candidate": {
+        "samples": 5,
+        "median_ns": 60474250,
+        "median_B": 558128,
+        "min_ns": 52203450,
+        "max_ns": 70822400
+      }
+    },
+    "time_ratio": 1.05349963068261,
+    "allocation_ratio": 0.06402012936900264,
+    "passed": true
+  },
+  {
+    "files": 100,
+    "groups": {
+      "period": {
+        "samples": 5,
+        "median_ns": 397244900,
+        "median_B": 81089024,
+        "min_ns": 365074800,
+        "max_ns": 403020100
+      },
+      "candidate": {
+        "samples": 5,
+        "median_ns": 369068750,
+        "median_B": 2160524,
+        "min_ns": 355739000,
+        "max_ns": 375361900
+      }
+    },
+    "time_ratio": 0.9290710843613096,
+    "allocation_ratio": 0.02664385256381924,
+    "passed": true
+  },
+  {
+    "files": 500,
+    "groups": {
+      "period": {
+        "samples": 5,
+        "median_ns": 1753221050,
+        "median_B": 402854408,
+        "min_ns": 1714900550,
+        "max_ns": 1826937150
+      },
+      "candidate": {
+        "samples": 5,
+        "median_ns": 1709603450,
+        "median_B": 9566116,
+        "min_ns": 1675330250,
+        "max_ns": 1740632100
+      }
+    },
+    "time_ratio": 0.9751214486045556,
+    "allocation_ratio": 0.023745839216434736,
+    "passed": true
+  }
+]

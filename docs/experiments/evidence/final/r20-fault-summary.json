@@ -1,0 +1,65 @@
+{
+  "period": {
+    "returncode": 1,
+    "failed": [
+      "TestBackupPreservesNestedPluginMedia",
+      "TestBackupRejectsExternalPluginOverlap",
+      "TestCheckDetectsForeignKeyDamageWithoutRepair",
+      "TestManifestRequiresOneCompleteDocument",
+      "TestOfflineSchemaIdentityIsStrict",
+      "TestRelocateRejectsOriginalOverlap",
+      "TestRestoreRejectsHashConsistentInvalidSchema",
+      "TestRestoreSafetySurvivesRuntimeOverrides",
+      "TestSourceFailureRetryJourney"
+    ],
+    "passed": [
+      "TestCanceledRecoveryNeverPublishes",
+      "TestContradictoryEmptySourceRetainsMonitoring",
+      "TestCorruptGzipIsDiagnosedWithoutRepair",
+      "TestMissingMediaIsDiagnosedWithoutOriginRepair",
+      "TestRecoveryJourneyTiers"
+    ],
+    "command": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-json",
+      "./internal/archiveops",
+      "./internal/app",
+      "-run",
+      "^(TestRelocateRejectsOriginalOverlap|TestBackupPreservesNestedPluginMedia|TestRestoreSafetySurvivesRuntimeOverrides|TestBackupRejectsExternalPluginOverlap|TestCheckDetectsForeignKeyDamageWithoutRepair|TestManifestRequiresOneCompleteDocument|TestCanceledRecoveryNeverPublishes|TestMissingMediaIsDiagnosedWithoutOriginRepair|TestCorruptGzipIsDiagnosedWithoutRepair|TestSourceFailureRetryJourney|TestOfflineSchemaIdentityIsStrict|TestRestoreRejectsHashConsistentInvalidSchema|TestRecoveryJourneyTiers|TestContradictoryEmptySourceRetainsMonitoring)$"
+    ]
+  },
+  "candidate": {
+    "returncode": 0,
+    "failed": [],
+    "passed": [
+      "TestBackupPreservesNestedPluginMedia",
+      "TestBackupRejectsExternalPluginOverlap",
+      "TestCanceledRecoveryNeverPublishes",
+      "TestCheckDetectsForeignKeyDamageWithoutRepair",
+      "TestContradictoryEmptySourceRetainsMonitoring",
+      "TestCorruptGzipIsDiagnosedWithoutRepair",
+      "TestManifestRequiresOneCompleteDocument",
+      "TestMissingMediaIsDiagnosedWithoutOriginRepair",
+      "TestOfflineSchemaIdentityIsStrict",
+      "TestRecoveryJourneyTiers",
+      "TestRelocateRejectsOriginalOverlap",
+      "TestRestoreRejectsHashConsistentInvalidSchema",
+      "TestRestoreSafetySurvivesRuntimeOverrides",
+      "TestSourceFailureRetryJourney"
+    ],
+    "command": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-json",
+      "./internal/archiveops",
+      "./internal/app",
+      "-run",
+      "^(TestRelocateRejectsOriginalOverlap|TestBackupPreservesNestedPluginMedia|TestRestoreSafetySurvivesRuntimeOverrides|TestBackupRejectsExternalPluginOverlap|TestCheckDetectsForeignKeyDamageWithoutRepair|TestManifestRequiresOneCompleteDocument|TestCanceledRecoveryNeverPublishes|TestMissingMediaIsDiagnosedWithoutOriginRepair|TestCorruptGzipIsDiagnosedWithoutRepair|TestSourceFailureRetryJourney|TestOfflineSchemaIdentityIsStrict|TestRestoreRejectsHashConsistentInvalidSchema|TestRecoveryJourneyTiers|TestContradictoryEmptySourceRetainsMonitoring)$"
+    ]
+  }
+}

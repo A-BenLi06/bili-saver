@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-func TestAddCollectionJourney(t *testing.T) {
-	a := newTestApp(t)
+func configureJourneyUpstream(t *testing.T, a *App) (string, string) {
+	t.Helper()
 	if err := os.WriteFile(a.Cfg.View().CookiePath(), []byte(`[{"name":"SESSDATA","value":"journey-fixture","domain":".bilibili.com","path":"/"}]`), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +56,14 @@ func TestAddCollectionJourney(t *testing.T) {
 			t.Error(err)
 		}
 	}))
-	defer upstream.Close()
+	t.Cleanup(upstream.Close)
 	a.API.SetBase(upstream.URL, upstream.URL)
+	return bvid, comment
+}
+
+func TestAddCollectionJourney(t *testing.T) {
+	a := newTestApp(t)
+	bvid, comment := configureJourneyUpstream(t, a)
 	srv, client := journeyHTTP(t, a)
 	resp, err := client.Post(srv.URL+"/api/v1/add", "application/json", strings.NewReader(`{"input":"`+bvid+`","download":false,"sync_mode":"once","confirm_hot":true}`))
 	if err != nil {

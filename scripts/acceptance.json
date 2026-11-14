@@ -18,9 +18,10 @@
       "tests": [
         "TestJobRunArchiveLocalOnly",
         "TestPersonalDownloadRecoveryAndExistingFiles",
-        "TestSourceFailureRetryJourney"
+        "TestSourceFailureRetryJourney",
+        "TestVisibleFailureHTTPRetryJourney"
       ],
-      "scope": "Missing-video failure, persisted download requests and existing-file recovery; not a killed-process media download. Required child enqueue and source acknowledgement fault injection followed by successful deduplicated retry."
+      "scope": "Missing-video failure, persisted download requests and existing-file recovery; not a killed-process media download. Required child enqueue and source acknowledgement fault injection followed by successful deduplicated retry. Same-source worker failure is visible via jobs HTTP and recovers through authenticated retry to exact collected content, retaining the failed audit."
     },
     {
       "name": "settings-reload",
