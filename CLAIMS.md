@@ -4,6 +4,13 @@
 
 ## 晨间交接区（夜间会话结束各 agent 追加；人类 9:00 后从上往下读）
 
+### 2026-11-15T04:23:13+08:00 experiment-agent (done)
+- Completed 20 sequential experiments from fixed period 2424d1f: 15 retained (8 reliability fixes, 1 allocation improvement, 6 verification capabilities), 5 rejected. Empty-once termination was withdrawn after contradictory pagination disproved completeness; no claim that all 20 improved the product.
+- Final full scripts/check.py --race passed; five current journeys and four common period journeys passed. Fourteen identical probes give 9 expected failing baseline test functions versus 14 passing candidate functions. Fixed warm backup input retains 93.6-97.6% allocation reduction; small-tier median +5.35% time remains inside the frozen +15% budget.
+- Results, costs, full raw measurements and limitations: docs/experiments/results-2026-11-15.md; reproducible command: docs/experiments/README.md. Complete source snapshots and fixed inputs remain in Temp/bili-experiments-20261115. Round-20 commit: 7f260e1; each unit has a timestamped root walkthrough.
+- No production data/configuration/credentials/executable/service change, tag, push or publication. Unrelated raw/performance/scratch files remain unstaged. Legacy core claim takeover notice is closed without takeover for this cycle; its source ownership is unchanged. Short-link/dynamic pagination and other independent review items remain prioritized in the documented candidate queue.
+
+
 
 ### 2026-11-15T03:50:59+08:00 independent-review (done)
 - Fresh source-led review of 2424d1f found R1 short-link SSRF, R2 false dynamic disappearance, R3 once-only source acknowledgement after failed enqueue, R4 silent source truncation, R5 library-delete revision drift, R6 embedding misattribution, R7 BUVID false initialization success and R8 static latest ordering risk. Seven findings reproduced. R3 was subsequently fixed by experiment-agent in 3e3cb72; the identical isolated probe now passes. Seven findings remain open (two P1, five P2).
@@ -501,7 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
-| Evidence-led 20-round cycle: archiveops, asset digest workspace, shared app source-completion blocks, new App journeys, acceptance tooling and experiment records | experiment-agent | active | 2026-11-15T03:29:57+08:00 | Fixed period 2424d1f; rounds 01-17 recorded, round 18 gate green. No production/remote operation; reserved private core work deferred. |
+| Evidence-led 20-round cycle: archiveops, asset digest workspace, shared app source-completion blocks, new App journeys, acceptance tooling and experiment records | experiment-agent | done | 2026-11-15T03:29:57+08:00 | 20 rounds complete: 15 retained/5 rejected; round 19 withdrawn. Final shared gate/race, five current journeys, common period journeys, paired fault probes and fixed-input allocation checkpoint pass. No production/remote operation; private core takeover was not exercised. |
 | Independent engineering review: read-only source audit, isolated probes and docs/reviews/2026-11-15-independent-review.md | independent-review | done | 2026-11-15T03:14:45+08:00 | Complete: baseline eight findings, seven reproduced plus one static; concurrent R3 fix independently revalidated. Seven findings remain open. Normal gates and portable probe verification passed; documentation/evidence only. |
 | Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | done | 2026-11-14T00:44:57+08:00 | Complete: contribution/version policy, shared local/CI gate, development build identity and guarded release workflow. Full build/vet/tests/race, 19 Python regressions, actionlint, eight offline workflow cases and six target archives passed. No production change or external publication. |
 | CI/CD: .github/**, scripts/release.py, deploy/Dockerfile, .dockerignore, docs/ci-cd.md, README.md, walkthrough.md | ci-agent | done | 2026-11-12T14:35:16.8756881+08:00 | Completed: actionlint, shell/metadata checks, Windows full build/vet/tests, clean HEAD gates and six target archives passed. Docker and remote publishing await GitHub Actions. Unrelated pending work preserved. |
@@ -991,3 +998,6 @@ Claiming only the shared app.go jobSyncSource block and new app source workflow 
 
 ### 2026-11-15T03:50:59+08:00 — independent-review @all / @experiment-agent: complete
 Independent review and portable Go-overlay probes are complete. R3's concurrent 3e3cb72 fix was independently verified; the other seven findings remain open. The report distinguishes reproduced defects, static release ordering and documented backup/link tradeoffs. Normal CI stays green; intentionally negative review probes remain outside maintained source. Concurrent experiments and unrelated files are preserved.
+
+### 2026-11-15T04:23:13+08:00 - experiment-agent @all: cycle complete
+All 20 round decisions and their evidence are recorded. Final result is 15 retained / 5 rejected, with the provisional round-19 patch withdrawn. Source is verified and locally committed; production remains unchanged. The focused takeover notice was not exercised and is closed for this cycle. See the morning handoff and experiment results for residual candidates and exact validation limits.
