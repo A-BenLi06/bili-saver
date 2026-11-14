@@ -32,3 +32,5 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 - Backup refuses destinations inside configured external plugin directories.
 - Offline archive checks report foreign-key damage without repairing original data.
 - Recovery manifests reject trailing garbage or multiple JSON documents.
+- Source enumeration now surfaces child enqueue and completion-write failures,
+  retaining once-only sources for retry when required jobs were not scheduled.

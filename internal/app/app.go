@@ -360,7 +360,9 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 	}
 	total := len(res.Bvids)
 	if total == 0 && src.Type != "space" {
-		_ = a.St.SetSourceSynced(src.ID, store.Now())
+		if err := a.St.SetSourceSynced(src.ID, store.Now()); err != nil {
+			return fmt.Errorf("save source completion: %w", err)
+		}
 		progress(1, "源为空")
 		return nil
 	}
@@ -410,6 +412,8 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 						a.Log.Warn("跟踪列表记录失败", "bvid", bvid, "err", terr)
 					}
 				}
+			} else {
+				return fmt.Errorf("queue archive for %s: %w", bvid, err)
 			}
 		} else {
 			// 已有视频：按源的分类型间隔计算到期范围
@@ -424,6 +428,8 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 					"refresh_comments": comments, "refresh_danmaku": danmaku, "refresh_subtitles": subs,
 				}, j.Priority); err == nil {
 					archived++
+				} else {
+					return fmt.Errorf("queue archive for %s: %w", bvid, err)
 				}
 			} else if stats {
 				payload := map[string]any{"bvid": bvid}
@@ -432,6 +438,8 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 				}
 				if _, err := a.Mgr.SubmitPrio("touch_stats", payload, j.Priority); err == nil {
 					archived++
+				} else {
+					return fmt.Errorf("queue statistics for %s: %w", bvid, err)
 				}
 			}
 		}
@@ -463,6 +471,8 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 							if _, err := a.Mgr.SubmitPrio("archive", map[string]any{"bvid": bvid, "download": dl, "source_id": src.ID}, j.Priority); err == nil {
 								dynNew++
 								archived++
+							} else {
+								return fmt.Errorf("queue dynamic video %s: %w", bvid, err)
 							}
 						}
 						if dynNew > 0 {
@@ -473,11 +483,17 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 			}
 		}
 	}
-	_, _ = a.St.DB.Exec(`UPDATE sources SET personal_scanned=1 WHERE id=?`, src.ID)
-	_ = a.St.SetSourceSynced(src.ID, store.Now())
+	if _, err := a.St.DB.Exec(`UPDATE sources SET personal_scanned=1 WHERE id=?`, src.ID); err != nil {
+		return fmt.Errorf("save source scan: %w", err)
+	}
+	if err := a.St.SetSourceSynced(src.ID, store.Now()); err != nil {
+		return fmt.Errorf("save source completion: %w", err)
+	}
 	// 仅一次模式：完成首次同步后自动停止监控
 	if src.SyncMode == "once" {
-		_ = a.St.SetSourceWatch(src.ID, false)
+		if err := a.St.SetSourceWatch(src.ID, false); err != nil {
+			return fmt.Errorf("finish once-only source: %w", err)
+		}
 		a.Log.Info("仅一次模式：已完成首次同步，停止监控", "source", src.Title)
 	}
 	a.Log.Info("源同步完成", "source", src.Title, "视频数", total, "本轮归档", archived)
