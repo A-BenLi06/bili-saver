@@ -207,3 +207,7 @@ Marked the claim done and recorded the morning handoff. All development/version 
 ## 2026-11-15T03:31:20+08:00 — Experiment 01: repeatable acceptance evidence
 
 Frozen hypothesis and decision: docs/experiments/cycle-2026-11-15.md. Added one configurable command for four core journey slices, raw events and exact source/environment metadata. Named tests must really pass; missing/skipped/failed results reject the run. Fixed period and candidate each passed all four journeys. The full gate passed build/vet/all Go tests and 20 Python regressions; final claim whitespace was corrected and git diff --check passed. Artifact root: %TEMP%/bili-experiments-20261115. This establishes reproducible evidence, not measured product performance or full real-network/user comprehension. No production operation.
+
+## 2026-11-15T03:33:07+08:00 — Experiment 02: fix: reject relocation into the original archive
+
+Accepted. Baseline falsely succeeded for nested relocation; candidate rejects it without creating destination. Normal sibling relocation and unchanged source pass, with full gate green. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r02-gate.txt. Temporary fixtures only; no production or publication changes.

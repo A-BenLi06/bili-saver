@@ -402,6 +402,17 @@ func RelocateWithConfig(ctx context.Context, cfg *config.Config, destination str
 	return relocate(ctx, cfg.View().DataDir, destination, cfg)
 }
 func relocate(ctx context.Context, root, destination string, cfg *config.Config) error {
+	source, err := archivepath.Canonical(root)
+	if err != nil {
+		return err
+	}
+	destination, err = archivepath.Canonical(destination)
+	if err != nil {
+		return err
+	}
+	if archivepath.Within(source, destination) || archivepath.Within(destination, source) {
+		return fmt.Errorf("relocate destination must be outside the source archive")
+	}
 	lock, err := archiveguard.Acquire(root)
 	if err != nil {
 		return err

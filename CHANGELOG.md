@@ -21,3 +21,8 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 - Unstamped CLI builds display a development version and available Git revision,
   instead of an old release literal. Injected release versions keep their format.
+
+### Fixed
+
+- Offline relocation refuses destinations overlapping the original archive,
+  including nested directories.
