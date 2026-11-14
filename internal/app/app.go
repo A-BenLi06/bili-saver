@@ -363,6 +363,11 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 		if err := a.St.SetSourceSynced(src.ID, store.Now()); err != nil {
 			return fmt.Errorf("save source completion: %w", err)
 		}
+		if src.SyncMode == "once" {
+			if err := a.St.SetSourceWatch(src.ID, false); err != nil {
+				return fmt.Errorf("finish empty once-only source: %w", err)
+			}
+		}
 		progress(1, "源为空")
 		return nil
 	}
