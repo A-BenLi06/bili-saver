@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -186,5 +187,42 @@ func TestManifestRequiresOneCompleteDocument(t *testing.T) {
 		if (err == nil) != (suffix == "\n  \t") {
 			t.Errorf("suffix %q: unexpected manifest parse result %v", suffix, err)
 		}
+	}
+}
+
+func TestCanceledRecoveryNeverPublishes(t *testing.T) {
+	root := fixture(t)
+	backup := filepath.Join(t.TempDir(), "backup")
+	if _, err := Backup(context.Background(), root, backup); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, operation := range []string{"backup", "restore"} {
+		destination := filepath.Join(t.TempDir(), operation)
+		var err error
+		if operation == "backup" {
+			_, err = Backup(ctx, root, destination)
+		} else {
+			err = Restore(ctx, backup, destination)
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s returned %v", operation, err)
+		}
+		if _, err := os.Stat(destination); !os.IsNotExist(err) {
+			t.Fatal("canceled operation published", operation, err)
+		}
+	}
+	if _, err := Check(context.Background(), root); err != nil {
+		t.Fatal("source became unusable", err)
+	}
+	if err := verifyBackup(context.Background(), backup, func() Manifest {
+		m, err := readManifest(backup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}()); err != nil {
+		t.Fatal("backup became unusable", err)
 	}
 }

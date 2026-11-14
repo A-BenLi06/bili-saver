@@ -231,3 +231,7 @@ Accepted. Baseline reported a dangling tag reference as healthy with zero issues
 ## 2026-11-15T03:38:37+08:00 — Experiment 07: fix: require a complete single backup manifest document
 
 Accepted. Baseline silently ignored a second JSON value and trailing garbage. Candidate rejects both while accepting whitespace and ordinary generated manifests. Full gate passes. No version-1 fields changed. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r07-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:39:26+08:00 — Experiment 08: test: record rejected cancellation publication hypothesis
+
+Rejected product change. Three baseline repetitions already returned context.Canceled for both operations, published no destination and retained usable source and backup. No production logic changed; keep the behavioral regression. Full gate passed. This tests pre-cancellation only, not power loss or cancellation during a write. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r08-gate.txt. Temporary fixtures only; no production or publication changes.
