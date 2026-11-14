@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "journeys": [
+    {
+      "name": "source-queue-results",
+      "package": "./internal/app",
+      "tests": ["TestPersonalFirstScanAndDeleteSourceRetention", "TestHTTPWiring"],
+      "scope": "Local source ownership and queued first scan; archived fixture listing and public Range. Remote collection is not exercised."
+    },
+    {
+      "name": "failure-retry",
+      "package": "./internal/app",
+      "tests": ["TestJobRunArchiveLocalOnly", "TestPersonalDownloadRecoveryAndExistingFiles"],
+      "scope": "Missing-video failure, persisted download requests and existing-file recovery; not a killed-process media download."
+    },
+    {
+      "name": "settings-reload",
+      "package": "./internal/server",
+      "tests": ["TestPatchConfig", "TestFailedSettingsPersistenceKeepsSnapshot", "TestSettingsRevisionAndEnvironmentBoundaries"],
+      "scope": "Authenticated PATCH, persisted settings reloaded with startup configuration, failed writes and stale saves."
+    },
+    {
+      "name": "backup-restore",
+      "package": "./internal/archiveops",
+      "tests": ["TestBackupRestoreRelocationAndReadOnlyCheck", "TestRestoreRefusesCorruptionAndExistingDestinations", "TestMaintenanceRefusesActiveWriter"],
+      "scope": "Small historical-path fixture with raw snapshot, asset bytes, private state; isolated relocation, corruption and writer exclusion."
+    }
+  ]
+}

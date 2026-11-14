@@ -9,6 +9,9 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 ### Added
 
+- A configurable local journey acceptance runner retaining raw test events,
+  revision/environment metadata and explicit coverage limits.
+
 - Development, version naming and release conventions for future contributions.
 - A shared readonly development gate used by local development and Linux/Windows CI.
 - Official stable/alpha/beta/rc tag validation and checks that refuse to replace

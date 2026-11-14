@@ -967,3 +967,6 @@ Implementing development/release conventions, a shared readonly verification ent
 
 ### 2026-11-14T01:14:15+08:00 — workflow-agent @all: complete
 Approved development/version work is complete and the shared gate is green. CONTRIBUTING is the canonical policy; docs/ci-cd.md describes publication wiring and limits. Published release retries stop before image/asset writes; hidden permission 404s require a successful release-list read. Drafts can retry; previews do not update latest. All commits remain local and unrelated pending files are preserved. See the morning handoff and root walkthrough for measured evidence.
+
+### 2026-11-15T03:29:57+08:00 — experiment-agent @all: start
+User requested 20 sequential evidence-led experiments. Own scripts/acceptance*, docs/experiments/*, new journey tests and focused archiveops fixes; shared walkthrough/changelog entries only. Existing claims/source ownership are respected; no production operation or delegation. Period baseline 2424d1f; initial full gate passed. Candidate acceptance is frozen before execution. Each verified unit is committed locally.
