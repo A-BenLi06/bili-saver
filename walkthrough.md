@@ -235,3 +235,7 @@ Accepted. Baseline silently ignored a second JSON value and trailing garbage. Ca
 ## 2026-11-15T03:39:26+08:00 — Experiment 08: test: record rejected cancellation publication hypothesis
 
 Rejected product change. Three baseline repetitions already returned context.Canceled for both operations, published no destination and retained usable source and backup. No production logic changed; keep the behavioral regression. Full gate passed. This tests pre-cancellation only, not power loss or cancellation during a write. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r08-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:40:40+08:00 — Experiment 09: test: record rejected missing media false-health hypothesis
+
+Rejected product change. Three baseline repetitions already reported the missing video/asset, preserved the entire DB digest and unrelated snapshots, and did not recreate media. Keep the fault regression without changing correct recovery semantics. Full gate passes. A manifest remains a byte-copy guarantee, not an archive-completeness guarantee. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r09-gate.txt. Temporary fixtures only; no production or publication changes.

@@ -226,3 +226,38 @@ func TestCanceledRecoveryNeverPublishes(t *testing.T) {
 		t.Fatal("backup became unusable", err)
 	}
 }
+
+func TestMissingMediaIsDiagnosedWithoutOriginRepair(t *testing.T) {
+	root := fixture(t)
+	p := filepath.Join(root, "media", "BVfixture", "p1", "BVfixture-p1.mp4")
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	before, _, err := assets.Digest(context.Background(), filepath.Join(root, "bili-saver.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := Check(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, issue := range report.Issues {
+		if issue.Kind == "asset" || issue.Kind == "videos" {
+			found = true
+		}
+		if issue.Kind == "snapshot" {
+			t.Fatal("unrelated raw snapshot became unusable", issue)
+		}
+	}
+	if !found {
+		t.Fatal("missing media was reported healthy", report)
+	}
+	after, _, err := assets.Digest(context.Background(), filepath.Join(root, "bili-saver.db"))
+	if err != nil || before != after {
+		t.Fatal("origin changed", err)
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatal("diagnostic recreated media", err)
+	}
+}
