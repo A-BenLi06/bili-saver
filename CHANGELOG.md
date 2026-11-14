@@ -31,3 +31,4 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
   data-only copies keep automatic downloads and media output disabled.
 - Backup refuses destinations inside configured external plugin directories.
 - Offline archive checks report foreign-key damage without repairing original data.
+- Recovery manifests reject trailing garbage or multiple JSON documents.

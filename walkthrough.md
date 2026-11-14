@@ -227,3 +227,7 @@ Accepted. Baseline published a backup containing its own staged DB/config throug
 ## 2026-11-15T03:37:38+08:00 — Experiment 06: fix: report foreign key damage during offline archive checks
 
 Accepted. Baseline reported a dangling tag reference as healthy with zero issues. Candidate sets DatabaseOK=false and reports it; digest before/after is identical and clean backup/restore still passes. Full gate green. The added readonly scan has unmeasured large-library cost; no performance win claimed. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r06-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:38:37+08:00 — Experiment 07: fix: require a complete single backup manifest document
+
+Accepted. Baseline silently ignored a second JSON value and trailing garbage. Candidate rejects both while accepting whitespace and ordinary generated manifests. Full gate passes. No version-1 fields changed. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r07-gate.txt. Temporary fixtures only; no production or publication changes.

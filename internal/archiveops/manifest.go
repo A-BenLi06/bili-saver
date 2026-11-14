@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -119,6 +120,10 @@ func readManifest(root string) (Manifest, error) {
 	d.DisallowUnknownFields()
 	if err = d.Decode(&m); err != nil {
 		return m, err
+	}
+	var trailing any
+	if err = d.Decode(&trailing); err != io.EOF {
+		return m, fmt.Errorf("backup manifest must contain exactly one JSON document")
 	}
 	if m.Version != FormatVersion || m.Purpose != "private-backup" || !m.Sensitive {
 		return m, fmt.Errorf("unsupported backup format or purpose")

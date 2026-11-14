@@ -166,3 +166,25 @@ func TestCheckDetectsForeignKeyDamageWithoutRepair(t *testing.T) {
 		t.Fatal("diagnostic modified the source", err)
 	}
 }
+
+func TestManifestRequiresOneCompleteDocument(t *testing.T) {
+	root := fixture(t)
+	backup := filepath.Join(t.TempDir(), "backup")
+	if _, err := Backup(context.Background(), root, backup); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(backup, "manifest.json")
+	body, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{"\n  \t", "\n{}", "\ngarbage"} {
+		if err := os.WriteFile(p, append(append([]byte(nil), body...), suffix...), 0600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := readManifest(backup)
+		if (err == nil) != (suffix == "\n  \t") {
+			t.Errorf("suffix %q: unexpected manifest parse result %v", suffix, err)
+		}
+	}
+}
