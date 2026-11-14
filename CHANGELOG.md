@@ -29,3 +29,4 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 - Private backups preserve literal nested plugin resource paths, including media folders.
 - Restored node safety settings survive persisted runtime overrides; legacy
   data-only copies keep automatic downloads and media output disabled.
+- Backup refuses destinations inside configured external plugin directories.

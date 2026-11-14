@@ -219,3 +219,7 @@ Accepted. Baseline failed the legitimate nested plugin resource regression. Cand
 ## 2026-11-15T03:35:26+08:00 — Experiment 04: fix: preserve safe restore defaults after runtime overrides
 
 Accepted. Both legacy and config-aware baseline probes re-enabled hosted sites/plugins from DB overrides; legacy also re-enabled download/media. Candidate keeps node services disabled and legacy output disabled after DB settings reload, while config-aware download/media preferences remain. Full gate passes. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r04-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:36:20+08:00 — Experiment 05: fix: exclude backup destinations from external plugin inputs
+
+Accepted. Baseline published a backup containing its own staged DB/config through external plugin traversal. Candidate rejects overlap before staging; normal external plugin recovery passes. Full gate and four journeys pass; fixed period r01 records also pass with the same inputs. Five accepted changes reached: core journey checkpoint completed; no speed claim. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r05-gate.txt. Temporary fixtures only; no production or publication changes.

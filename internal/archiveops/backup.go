@@ -54,6 +54,15 @@ func backupLocked(ctx context.Context, root, destination string, startup ...*con
 	if archivepath.Within(source, destination) || archivepath.Within(destination, source) {
 		return nil, fmt.Errorf("backup destination must be outside the source archive")
 	}
+	if cfg != nil && cfg.View().Plugins.Dir != "" {
+		plugins, e := archivepath.Canonical(cfg.View().Plugins.Dir)
+		if e != nil {
+			return nil, e
+		}
+		if archivepath.Within(plugins, destination) || archivepath.Within(destination, plugins) {
+			return nil, fmt.Errorf("backup destination must be outside the plugin directory")
+		}
+	}
 	stage, err := newStage(destination)
 	if err != nil {
 		return nil, err

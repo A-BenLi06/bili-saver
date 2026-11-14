@@ -117,3 +117,18 @@ func TestRestoreSafetySurvivesRuntimeOverrides(t *testing.T) {
 		})
 	}
 }
+
+func TestBackupRejectsExternalPluginOverlap(t *testing.T) {
+	root := fixture(t)
+	cfg := config.Defaults()
+	cfg.DataDir = root
+	cfg.Plugins.Dir = t.TempDir()
+	cfg.Normalize()
+	destination := filepath.Join(cfg.Plugins.Dir, "backup")
+	if _, err := BackupWithConfig(context.Background(), cfg, destination); err == nil {
+		t.Fatal("backup included its own staging tree through external plugins")
+	}
+	if _, err := os.Stat(destination); !os.IsNotExist(err) {
+		t.Fatal("rejected destination was published", err)
+	}
+}
