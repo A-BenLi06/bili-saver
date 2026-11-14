@@ -1,0 +1,9 @@
+goos: windows
+goarch: amd64
+pkg: bili-saver/internal/archiveops
+cpu: Intel(R) Core(TM) Ultra 5 225H
+BenchmarkPrivateBackupFiles/10-14 	       2	  69424050 ns/op	 8686032 B/op	    3306 allocs/op
+BenchmarkPrivateBackupFiles/100-14         	       2	 446390050 ns/op	81089592 B/op	   20682 allocs/op
+BenchmarkPrivateBackupFiles/500-14         	       2	2163227300 ns/op	402866392 B/op	   97777 allocs/op
+PASS
+ok  	bili-saver/internal/archiveops	8.625s

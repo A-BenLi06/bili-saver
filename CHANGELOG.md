@@ -34,3 +34,9 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 - Recovery manifests reject trailing garbage or multiple JSON documents.
 - Source enumeration now surfaces child enqueue and completion-write failures,
   retaining once-only sources for retry when required jobs were not scheduled.
+
+### Performance
+
+- Private backup/restore reuse operation-owned copy and SHA-256 workspace.
+  Fixed warm 10/100/500-file backup experiments reduced allocated bytes by
+  93.6%-97.6%; this is allocation volume, not a peak-memory or production-speed claim.

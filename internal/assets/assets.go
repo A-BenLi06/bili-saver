@@ -21,13 +21,21 @@ type Service struct {
 }
 
 func Digest(ctx context.Context, p string) (string, int64, error) {
+	return DigestWithBuffer(ctx, p, make([]byte, 256*1024))
+}
+
+// DigestWithBuffer uses caller-owned scratch space synchronously. The caller
+// must not share or modify buf until this call returns.
+func DigestWithBuffer(ctx context.Context, p string, buf []byte) (string, int64, error) {
+	if len(buf) == 0 {
+		return "", 0, fmt.Errorf("digest buffer must not be empty")
+	}
 	f, err := os.Open(p)
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
-	buf := make([]byte, 256*1024)
 	var size int64
 	for {
 		if err = ctx.Err(); err != nil {

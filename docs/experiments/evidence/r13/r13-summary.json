@@ -1,0 +1,83 @@
+[
+  {
+    "files": 10,
+    "groups": {
+      "development": {
+        "samples": 5,
+        "median_ns": 70089650,
+        "median_B": 8728916,
+        "min_ns": 63543600,
+        "max_ns": 82655750
+      },
+      "period": {
+        "samples": 5,
+        "median_ns": 68176200,
+        "median_B": 8720860,
+        "min_ns": 66262550,
+        "max_ns": 76344850
+      },
+      "candidate": {
+        "samples": 10,
+        "median_ns": 67761900.0,
+        "median_B": 556606.0,
+        "min_ns": 59456450,
+        "max_ns": 83292900
+      }
+    },
+    "pass": true
+  },
+  {
+    "files": 100,
+    "groups": {
+      "development": {
+        "samples": 5,
+        "median_ns": 459709900,
+        "median_B": 81181824,
+        "min_ns": 409162850,
+        "max_ns": 523323750
+      },
+      "period": {
+        "samples": 5,
+        "median_ns": 442151800,
+        "median_B": 81085588,
+        "min_ns": 404962900,
+        "max_ns": 618401600
+      },
+      "candidate": {
+        "samples": 10,
+        "median_ns": 443819800.0,
+        "median_B": 2177612.0,
+        "min_ns": 387310550,
+        "max_ns": 460755200
+      }
+    },
+    "pass": true
+  },
+  {
+    "files": 500,
+    "groups": {
+      "development": {
+        "samples": 5,
+        "median_ns": 2153938000,
+        "median_B": 403288512,
+        "min_ns": 2009733100,
+        "max_ns": 2489783700
+      },
+      "period": {
+        "samples": 5,
+        "median_ns": 2101646050,
+        "median_B": 402835352,
+        "min_ns": 2050404400,
+        "max_ns": 2414542550
+      },
+      "candidate": {
+        "samples": 10,
+        "median_ns": 2012892225.0,
+        "median_B": 9575288.0,
+        "min_ns": 1891854600,
+        "max_ns": 2486540450
+      }
+    },
+    "pass": true
+  }
+]

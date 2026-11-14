@@ -166,6 +166,7 @@ func backupLocked(ctx context.Context, root, destination string, startup ...*con
 		}
 	}
 	sort.Strings(keys)
+	buffer := make([]byte, 256*1024)
 	for _, key := range keys {
 		if err = ctx.Err(); err != nil {
 			return nil, err
@@ -176,11 +177,11 @@ func backupLocked(ctx context.Context, root, destination string, startup ...*con
 			if from == "" {
 				return nil, fmt.Errorf("missing backup source mapping %s", key)
 			}
-			if e := copyExclusive(ctx, from, target); e != nil {
+			if e := copyExclusive(ctx, from, target, buffer); e != nil {
 				return nil, e
 			}
 		}
-		hash, size, e := assets.Digest(ctx, target)
+		hash, size, e := assets.DigestWithBuffer(ctx, target, buffer)
 		if e != nil {
 			return nil, e
 		}
@@ -189,7 +190,7 @@ func backupLocked(ctx context.Context, root, destination string, startup ...*con
 	if err = writeJSON(filepath.Join(stage, "manifest.json"), m); err != nil {
 		return nil, err
 	}
-	if err = verifyBackup(ctx, stage, *m); err != nil {
+	if err = verifyBackupWithBuffer(ctx, stage, *m, buffer); err != nil {
 		return nil, err
 	}
 	if err = os.Rename(stage, destination); err != nil {
@@ -262,7 +263,7 @@ func newStage(destination string) (string, error) {
 	return stage, nil
 }
 
-func copyExclusive(ctx context.Context, source, destination string) error {
+func copyExclusive(ctx context.Context, source, destination string, buf []byte) error {
 	if err := os.MkdirAll(filepath.Dir(destination), 0700); err != nil {
 		return err
 	}
@@ -276,7 +277,6 @@ func copyExclusive(ctx context.Context, source, destination string) error {
 		return err
 	}
 	defer out.Close()
-	buf := make([]byte, 256*1024)
 	for {
 		if err = ctx.Err(); err != nil {
 			return err
@@ -298,6 +298,10 @@ func copyExclusive(ctx context.Context, source, destination string) error {
 }
 
 func verifyBackup(ctx context.Context, root string, m Manifest) error {
+	return verifyBackupWithBuffer(ctx, root, m, make([]byte, 256*1024))
+}
+
+func verifyBackupWithBuffer(ctx context.Context, root string, m Manifest, buffer []byte) error {
 	seen := map[string]bool{}
 	database := false
 	for _, entry := range m.Files {
@@ -317,7 +321,7 @@ func verifyBackup(ctx context.Context, root string, m Manifest) error {
 		if key == "bili-saver.db" {
 			database = true
 		}
-		hash, size, err := assets.Digest(ctx, p)
+		hash, size, err := assets.DigestWithBuffer(ctx, p, buffer)
 		if err != nil {
 			return err
 		}
@@ -371,7 +375,8 @@ func Restore(ctx context.Context, backupRoot, destination string) error {
 	if err != nil {
 		return err
 	}
-	if err = verifyBackup(ctx, backupRoot, m); err != nil {
+	buffer := make([]byte, 256*1024)
+	if err = verifyBackupWithBuffer(ctx, backupRoot, m, buffer); err != nil {
 		return err
 	}
 	destination, err = archivepath.Canonical(destination)
@@ -400,11 +405,11 @@ func Restore(ctx context.Context, backupRoot, destination string) error {
 		if err != nil {
 			return err
 		}
-		if err = copyExclusive(ctx, from, filepath.Join(stage, filepath.FromSlash(entry.Key))); err != nil {
+		if err = copyExclusive(ctx, from, filepath.Join(stage, filepath.FromSlash(entry.Key)), buffer); err != nil {
 			return err
 		}
 	}
-	if err = verifyBackup(ctx, stage, m); err != nil {
+	if err = verifyBackupWithBuffer(ctx, stage, m, buffer); err != nil {
 		return err
 	}
 	if err = relocatePaths(ctx, stage, source, destination); err != nil {
