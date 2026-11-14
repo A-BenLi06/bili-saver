@@ -36,9 +36,10 @@
       "tests": [
         "TestBackupRestoreRelocationAndReadOnlyCheck",
         "TestRestoreRefusesCorruptionAndExistingDestinations",
-        "TestMaintenanceRefusesActiveWriter"
+        "TestMaintenanceRefusesActiveWriter",
+        "TestRecoveryJourneyTiers"
       ],
-      "scope": "Small historical-path fixture with raw snapshot, asset bytes, private state; isolated relocation, corruption and writer exclusion."
+      "scope": "Small historical-path fixture with raw snapshot, asset bytes, private state; isolated relocation, corruption and writer exclusion. Small/typical/stress recovery covers multiple parts and retained CID history, long deleted comments, missing-media diagnostics and up to 5001 recovered jobs."
     }
   ]
 }
