@@ -2,11 +2,13 @@ package archiveops
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"bili-saver/internal/assets"
 	"bili-saver/internal/config"
 	"bili-saver/internal/store"
 )
@@ -130,5 +132,37 @@ func TestBackupRejectsExternalPluginOverlap(t *testing.T) {
 	}
 	if _, err := os.Stat(destination); !os.IsNotExist(err) {
 		t.Fatal("rejected destination was published", err)
+	}
+}
+
+func TestCheckDetectsForeignKeyDamageWithoutRepair(t *testing.T) {
+	root := fixture(t)
+	uri, err := store.DatabaseURL(filepath.Join(root, "bili-saver.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(`PRAGMA foreign_keys=OFF; INSERT INTO video_tags(bvid,tag_id,created_at) VALUES('BVfixture',999,1)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	before, _, err := assets.Digest(context.Background(), filepath.Join(root, "bili-saver.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := Check(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.DatabaseOK || len(report.Issues) == 0 {
+		t.Fatalf("dangling tag was reported healthy: %+v", report)
+	}
+	after, _, err := assets.Digest(context.Background(), filepath.Join(root, "bili-saver.db"))
+	if err != nil || before != after {
+		t.Fatal("diagnostic modified the source", err)
 	}
 }

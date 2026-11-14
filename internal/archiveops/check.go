@@ -83,6 +83,26 @@ func checkLocked(ctx context.Context, root string) (*Report, error) {
 		r.Issues = append(r.Issues, Issue{Kind: "schema", Message: "database requires a newer application"})
 		return r, nil
 	}
+	rows, err = db.QueryContext(ctx, `PRAGMA foreign_key_check`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var table, parent string
+		var row sql.NullInt64
+		var constraint int
+		if err = rows.Scan(&table, &row, &parent, &constraint); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		r.DatabaseOK = false
+		r.Issues = append(r.Issues, Issue{"database", table, fmt.Sprintf("foreign key %d references missing %s row (rowid %v)", constraint, parent, row)})
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
 	for _, item := range []struct{ table, column string }{{"videos", "local_path"}, {"subtitles", "file_path"}} {
 		rows, err = db.QueryContext(ctx, `SELECT DISTINCT `+item.column+` FROM `+item.table+` WHERE `+item.column+`<>''`)
 		if err != nil {

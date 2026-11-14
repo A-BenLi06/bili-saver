@@ -223,3 +223,7 @@ Accepted. Both legacy and config-aware baseline probes re-enabled hosted sites/p
 ## 2026-11-15T03:36:20+08:00 — Experiment 05: fix: exclude backup destinations from external plugin inputs
 
 Accepted. Baseline published a backup containing its own staged DB/config through external plugin traversal. Candidate rejects overlap before staging; normal external plugin recovery passes. Full gate and four journeys pass; fixed period r01 records also pass with the same inputs. Five accepted changes reached: core journey checkpoint completed; no speed claim. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r05-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:37:38+08:00 — Experiment 06: fix: report foreign key damage during offline archive checks
+
+Accepted. Baseline reported a dangling tag reference as healthy with zero issues. Candidate sets DatabaseOK=false and reports it; digest before/after is identical and clean backup/restore still passes. Full gate green. The added readonly scan has unmeasured large-library cost; no performance win claimed. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r06-gate.txt. Temporary fixtures only; no production or publication changes.
