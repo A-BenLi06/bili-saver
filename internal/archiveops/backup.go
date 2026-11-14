@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -291,8 +292,9 @@ func verifyBackup(ctx context.Context, root string, m Manifest) error {
 	seen := map[string]bool{}
 	database := false
 	for _, entry := range m.Files {
-		key, err := archivepath.Key(root, entry.Key)
-		if err != nil || key != entry.Key || seen[strings.ToLower(key)] {
+		key := entry.Key
+		p, err := backupFile(root, key)
+		if err != nil || seen[strings.ToLower(key)] {
 			return fmt.Errorf("invalid or duplicate manifest key %q", entry.Key)
 		}
 		allowed := key == "bili-saver.db" || key == "cookies.json" || key == "credentials.json" || key == "bootstrap-credentials.json" || key == "startup-config.yaml"
@@ -305,10 +307,6 @@ func verifyBackup(ctx context.Context, root string, m Manifest) error {
 		seen[strings.ToLower(key)] = true
 		if key == "bili-saver.db" {
 			database = true
-		}
-		p, err := archivepath.Resolve(root, key)
-		if err != nil {
-			return err
 		}
 		hash, size, err := assets.Digest(ctx, p)
 		if err != nil {
@@ -343,6 +341,22 @@ func verifyBackup(ctx context.Context, root string, m Manifest) error {
 	return nil
 }
 
+// Manifest keys are literal portable names, unlike historical database paths.
+func backupFile(root, key string) (string, error) {
+	if key == "." || path.Clean(key) != key || strings.ContainsAny(key, `\:`) || !filepath.IsLocal(filepath.FromSlash(key)) {
+		return "", fmt.Errorf("invalid backup key %q", key)
+	}
+	physicalRoot, err := archivepath.Canonical(root)
+	if err != nil {
+		return "", err
+	}
+	p, err := archivepath.Canonical(filepath.Join(physicalRoot, filepath.FromSlash(key)))
+	if err != nil || !archivepath.Within(physicalRoot, p) {
+		return "", fmt.Errorf("backup key escapes root: %q", key)
+	}
+	return p, nil
+}
+
 func Restore(ctx context.Context, backupRoot, destination string) error {
 	m, err := readManifest(backupRoot)
 	if err != nil {
@@ -373,7 +387,7 @@ func Restore(ctx context.Context, backupRoot, destination string) error {
 		}
 	}()
 	for _, entry := range m.Files {
-		from, err := archivepath.Resolve(source, entry.Key)
+		from, err := backupFile(source, entry.Key)
 		if err != nil {
 			return err
 		}

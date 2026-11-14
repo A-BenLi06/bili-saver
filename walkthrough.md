@@ -211,3 +211,7 @@ Frozen hypothesis and decision: docs/experiments/cycle-2026-11-15.md. Added one 
 ## 2026-11-15T03:33:07+08:00 — Experiment 02: fix: reject relocation into the original archive
 
 Accepted. Baseline falsely succeeded for nested relocation; candidate rejects it without creating destination. Normal sibling relocation and unchanged source pass, with full gate green. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r02-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:34:18+08:00 — Experiment 03: fix: preserve literal plugin resource paths in backups
+
+Accepted. Baseline failed the legitimate nested plugin resource regression. Candidate backs up and restores identical bytes and rejects nonportable traversal/absolute/separator aliases. Full archiveops and shared gate pass. No schema change. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r03-gate.txt. Temporary fixtures only; no production or publication changes.
