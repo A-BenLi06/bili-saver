@@ -1,0 +1,64 @@
+package resolver
+
+import (
+	"bili-saver/internal/biliapi"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestIndependentReviewShortLinkNetworkBoundary(t *testing.T) {
+	var internalHits atomic.Int32
+	internal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { internalHits.Add(1); w.WriteHeader(200) }))
+	defer internal.Close()
+	attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, internal.URL+"/private-side-effect", http.StatusFound)
+	}))
+	defer attacker.Close()
+	original := http.DefaultTransport
+	transport := &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		if strings.HasPrefix(address, "b23.tv.review.invalid:") {
+			address = attacker.Listener.Addr().String()
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, address)
+	}}
+	http.DefaultTransport = transport
+	defer func() { http.DefaultTransport = original; transport.CloseIdleConnections() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err := Normalize(ctx, "http://b23.tv.review.invalid/short")
+	t.Logf("final_parse_error=%v internal_gets=%d", err, internalHits.Load())
+	if internalHits.Load() != 0 {
+		t.Fatalf("lookalike short-link host redirected a server-side GET into the private fixture")
+	}
+}
+
+func TestIndependentReviewSourceExpansionTruncation(t *testing.T) {
+	var pages atomic.Int32
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pn := pages.Add(1)
+		media := make([]map[string]any, 20)
+		for i := range media {
+			media[i] = map[string]any{"bvid": fmt.Sprintf("BVreview%04d", int(pn-1)*20+i), "type": 2}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"has_more": true, "medias": media, "info": map[string]any{"title": "large source"}}})
+	}))
+	defer remote.Close()
+	api, err := biliapi.New("", 1, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.SetBase(remote.URL, remote.URL)
+	result, err := Expand(context.Background(), api, &Input{Type: TypeFavList, ExtID: "12345"})
+	t.Logf("pages=%d items=%d has_more_always=true result_error=%v", pages.Load(), len(result.Bvids), err)
+	if err == nil {
+		t.Fatalf("unfinished source reported as successful after the page cap")
+	}
+}

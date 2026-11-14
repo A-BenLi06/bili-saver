@@ -1,0 +1,70 @@
+package collector
+
+import (
+	"bili-saver/internal/biliapi"
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestIndependentReviewIncompleteDynamicFeed(t *testing.T) {
+	for _, mode := range []string{"empty-has-more", "repeated-offset"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			st, err := store.Open(filepath.Join(root, "archive.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			for _, id := range []string{"seen", "missing-one", "missing-two"} {
+				if err = st.UpsertSpacePost(&store.SpacePost{Mid: 42, PostID: id, Kind: "dynamic", Origin: "bilibili", Raw: "{}", FirstSeenAt: 1, LastSeenAt: 1}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			calls := 0
+			remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.Contains(r.URL.Path, "finger/spi") {
+					w.Write([]byte(`{"code":0,"data":{"b_3":"fixture","b_4":"fixture"}}`))
+					return
+				}
+				if !strings.Contains(r.URL.Path, "feed/space") {
+					t.Errorf("unexpected route %s", r.URL.Path)
+					w.WriteHeader(500)
+					return
+				}
+				calls++
+				items := []any{map[string]any{"id_str": "seen", "type": "DYNAMIC_TYPE_WORD"}}
+				if calls > 1 && mode == "empty-has-more" {
+					items = []any{}
+				}
+				json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"items": items, "has_more": true, "offset": "unchanged-cursor"}})
+			}))
+			defer remote.Close()
+			api, err := biliapi.New("", 1, "review")
+			if err != nil {
+				t.Fatal(err)
+			}
+			api.SetBase(remote.URL, remote.URL)
+			cfg := config.Defaults()
+			cfg.DataDir = root
+			cfg.Normalize()
+			collector := New(st, api, cfg, slog.Default(), nil)
+			_, err = collector.SyncSpaceDynamics(context.Background(), 42)
+			visible, deleted, e := st.CountSpacePosts(42, "")
+			if e != nil {
+				t.Fatal(e)
+			}
+			t.Logf("api_calls=%d sync_error=%v visible=%d deleted=%d", calls, err, visible, deleted)
+			if deleted > 0 {
+				t.Fatalf("incomplete dynamic feed caused false disappearance flags")
+			}
+		})
+	}
+}

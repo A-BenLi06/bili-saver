@@ -1,0 +1,33 @@
+package app
+
+import (
+	"bili-saver/internal/store"
+	"context"
+	"encoding/json"
+	"testing"
+)
+
+func TestIndependentReviewSourceEnqueueFailure(t *testing.T) {
+	a := newTestApp(t)
+	src := &store.Source{Type: "video", ExtID: "BV1xx411c7mD", Title: "once fixture", Watch: true, SyncMode: "once", Extra: "{}", UserID: 0, AutoDownload: -1, CreatedAt: store.Now()}
+	if _, err := a.St.UpsertSource(src); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.St.DB.Exec(`CREATE TRIGGER review_reject_archive BEFORE INSERT ON jobs WHEN NEW.type='archive' BEGIN SELECT RAISE(ABORT,'review enqueue fault'); END`); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"source_id": src.ID})
+	err := a.jobSyncSource(context.Background(), &store.Job{PayloadJSON: string(body)}, func(float64, string) {})
+	saved, e := a.St.GetSource(src.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var children int
+	if e = a.St.DB.QueryRow(`SELECT COUNT(*) FROM jobs WHERE type='archive'`).Scan(&children); e != nil {
+		t.Fatal(e)
+	}
+	t.Logf("handler_error=%v watch=%v last_sync=%d archive_children=%d", err, saved.Watch, saved.LastSyncAt, children)
+	if err == nil || !saved.Watch || saved.LastSyncAt != 0 {
+		t.Fatalf("enqueue failure acknowledged as successful once-only sync")
+	}
+}

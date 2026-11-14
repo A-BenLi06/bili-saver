@@ -1,0 +1,35 @@
+package archiveops
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestIndependentReviewBackupMissingIndexedBytes(t *testing.T) {
+	root := fixture(t)
+	if err := os.Remove(filepath.Join(root, "media", "BVfixture", "p1", "BVfixture-p1.mp4")); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(t.TempDir(), "backup")
+	_, backupErr := Backup(context.Background(), root, backup)
+	if backupErr != nil {
+		t.Logf("missing indexed bytes detected: %v", backupErr)
+		return
+	}
+	restored := filepath.Join(t.TempDir(), "restored")
+	restoreErr := Restore(context.Background(), backup, restored)
+	if restoreErr != nil {
+		t.Logf("restore refused missing bytes: %v", restoreErr)
+		return
+	}
+	report, err := Check(context.Background(), restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("backup_error=%v restore_error=%v database_ok=%v issues=%+v", backupErr, restoreErr, report.DatabaseOK, report.Issues)
+	if len(report.Issues) > 0 {
+		t.Fatalf("backup and restore accepted an archive missing indexed content without reporting degraded integrity")
+	}
+}

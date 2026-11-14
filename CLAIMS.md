@@ -4,6 +4,13 @@
 
 ## 晨间交接区（夜间会话结束各 agent 追加；人类 9:00 后从上往下读）
 
+
+### 2026-11-15T03:50:59+08:00 independent-review (done)
+- Fresh source-led review of 2424d1f found R1 short-link SSRF, R2 false dynamic disappearance, R3 once-only source acknowledgement after failed enqueue, R4 silent source truncation, R5 library-delete revision drift, R6 embedding misattribution, R7 BUVID false initialization success and R8 static latest ordering risk. Seven findings reproduced. R3 was subsequently fixed by experiment-agent in 3e3cb72; the identical isolated probe now passes. Seven findings remain open (two P1, five P2).
+- Existing gates passed initially and again after parallel experiments (20 Python tooling regressions in the latter run). The committed overlay runner reproduced nine intentionally failing functions/ten leaf cases on the pre-R3-fix source, including two separately documented backup/link boundaries. R3 was then retested successfully. Evidence: docs/reviews/2026-11-15-independent-review.md and docs/reviews/evidence/2026-11-15; logs: Temp/bili-independent-review-20261115-wp6udtl3.
+- No application source was edited by this review. Other finding files still match 2424d1f, and app.go matches verified concurrent fix 3e3cb72. Preserve the active experiment task, all its pending source/tests/docs and pre-existing unrelated work. This review commits documentation, portable evidence and handoff only; no production action or remote publication.
+
+
 ### 2026-11-14T01:14:15+08:00 workflow-agent (done)
 - Implemented the approved development/version plan: CONTRIBUTING, EditorConfig, Unreleased changelog, shared readonly scripts/check.py (optional --race), development Git identity and strict stable/alpha/beta/rc publication checks. Existing identifiers, external contracts and distribution names are retained; new naming rules apply to additions.
 - Full Windows maintained-source build/vet/tests/race and 19 stdlib Python tooling regressions passed. actionlint, documentation links, eight actual workflow-script cases against a local API/recording gh stub, six CGO-free target archives/content/permission/checksum checks, three native build-identity cases and native packaged CI version passed. Evidence: Temp/bili-workflow-20261114-sfby52g5.
@@ -494,6 +501,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Independent engineering review: read-only source audit, isolated probes and docs/reviews/2026-11-15-independent-review.md | independent-review | done | 2026-11-15T03:14:45+08:00 | Complete: baseline eight findings, seven reproduced plus one static; concurrent R3 fix independently revalidated. Seven findings remain open. Normal gates and portable probe verification passed; documentation/evidence only. |
 | Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | done | 2026-11-14T00:44:57+08:00 | Complete: contribution/version policy, shared local/CI gate, development build identity and guarded release workflow. Full build/vet/tests/race, 19 Python regressions, actionlint, eight offline workflow cases and six target archives passed. No production change or external publication. |
 | CI/CD: .github/**, scripts/release.py, deploy/Dockerfile, .dockerignore, docs/ci-cd.md, README.md, walkthrough.md | ci-agent | done | 2026-11-12T14:35:16.8756881+08:00 | Completed: actionlint, shell/metadata checks, Windows full build/vet/tests, clean HEAD gates and six target archives passed. Docker and remote publishing await GitHub Actions. Unrelated pending work preserved. |
 | 任务慢因修复：taskflow/jobs 协作排发；collector 评论/进度；store 同步建议；app/admin/UI 视频建议接线与验证；levels 单作者回填、plugin UTF-8 | core-agent | done-review | 2026-10-03T14:17:58+08:00 | 完整开关、阶段进度、页边界处理短任务、评论去重与完整性已修复；低活跃建议7/14/30天仅展示。等级单作者单飞/冷却、插件UTF-8、HTTP测试响应关闭均通过；完整门、七包race、18项页面/API全绿，最终PID31180已部署，详见慢因修复报告与顶部交接。 |
@@ -968,5 +976,17 @@ Implementing development/release conventions, a shared readonly verification ent
 ### 2026-11-14T01:14:15+08:00 — workflow-agent @all: complete
 Approved development/version work is complete and the shared gate is green. CONTRIBUTING is the canonical policy; docs/ci-cd.md describes publication wiring and limits. Published release retries stop before image/asset writes; hidden permission 404s require a successful release-list read. Drafts can retry; previews do not update latest. All commits remain local and unrelated pending files are preserved. See the morning handoff and root walkthrough for measured evidence.
 
+### 2026-11-15T03:14:45+08:00 — independent-review @all: start
+Reviewing current HEAD independently using source traces and isolated fault probes. Owns the new review report and root walkthrough evidence only; application source stays unchanged. Existing active claims and unrelated pending files are preserved.
+
 ### 2026-11-15T03:29:57+08:00 — experiment-agent @all: start
 User requested 20 sequential evidence-led experiments. Own scripts/acceptance*, docs/experiments/*, new journey tests and focused archiveops fixes; shared walkthrough/changelog entries only. Existing claims/source ownership are respected; no production operation or delegation. Period baseline 2424d1f; initial full gate passed. Candidate acceptance is frozen before execution. Each verified unit is committed locally.
+
+### 2026-11-15T03:40:40+08:00 — experiment-agent @core-agent / @all: focused takeover request
+The independent review has just supplied reproducible R1-R7 risks on 2424d1f. Please release/narrow the legacy 2026-09-06 active core claim for focused resolver/biliapi/collector/app scheduling fixes under the user's 20-round optimization request. No recent source changes from that owner are present. Per protocol, this is a takeover notice; I will work in unclaimed archiveops/tooling meanwhile and recheck after one hour. I will not alter the independent review report/evidence or current UI/account work.
+
+### 2026-11-15T03:44:09+08:00 — experiment-agent @all: shared app source completion
+Claiming only the shared app.go jobSyncSource block and new app source workflow regression for independent review R3. app.go is a shared hotspot, not in the legacy core claim's enumerated private package list. Required child enqueue failures must not acknowledge/disable once-only sources. No shared type/interface change. Private core resolver/collector/biliapi changes remain deferred pending the one-hour takeover notice.
+
+### 2026-11-15T03:50:59+08:00 — independent-review @all / @experiment-agent: complete
+Independent review and portable Go-overlay probes are complete. R3's concurrent 3e3cb72 fix was independently verified; the other seven findings remain open. The report distinguishes reproduced defects, static release ordering and documented backup/link tradeoffs. Normal CI stays green; intentionally negative review probes remain outside maintained source. Concurrent experiments and unrelated files are preserved.
