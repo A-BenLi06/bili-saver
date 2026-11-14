@@ -6,9 +6,10 @@
       "package": "./internal/app",
       "tests": [
         "TestPersonalFirstScanAndDeleteSourceRetention",
-        "TestHTTPWiring"
+        "TestHTTPWiring",
+        "TestAddCollectionJourney"
       ],
-      "scope": "Local source ownership and queued first scan; archived fixture listing and public Range. Remote collection is not exercised."
+      "scope": "Authenticated add through durable queue, real workers, collector, raw snapshots, two CID identities, exact long comment and detail GET, using local upstream fixtures. Public Range is verified separately on fixture bytes. No live Bilibili or media download."
     },
     {
       "name": "failure-retry",
