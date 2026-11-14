@@ -2,9 +2,13 @@ package archiveops
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
 )
 
 func TestRelocateRejectsOriginalOverlap(t *testing.T) {
@@ -56,5 +60,60 @@ func TestBackupFileRejectsNonportableKeys(t *testing.T) {
 		if _, err := backupFile(root, key); err == nil {
 			t.Errorf("accepted nonportable key %q", key)
 		}
+	}
+}
+
+func TestRestoreSafetySurvivesRuntimeOverrides(t *testing.T) {
+	for _, withConfig := range []bool{false, true} {
+		t.Run(map[bool]string{false: "data-only", true: "config-aware"}[withConfig], func(t *testing.T) {
+			root := fixture(t)
+			st, err := store.Open(filepath.Join(root, "bili-saver.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			values := map[string]json.RawMessage{}
+			for _, key := range []string{"download.auto_download", "media.enabled", "teriteri.enabled", "plugins.enabled"} {
+				values[key] = json.RawMessage("true")
+			}
+			if _, err := st.SaveRuntimeSettings(values, nil); err != nil {
+				t.Fatal(err)
+			}
+			st.Close()
+			backup := filepath.Join(t.TempDir(), "backup")
+			if withConfig {
+				cfg := config.Defaults()
+				cfg.DataDir = root
+				cfg.Normalize()
+				_, err = BackupWithConfig(context.Background(), cfg, backup)
+			} else {
+				_, err = Backup(context.Background(), root, backup)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			destination := filepath.Join(t.TempDir(), "restore")
+			if err := Restore(context.Background(), backup, destination); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := config.LoadSnapshot(filepath.Join(destination, "config.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err = store.Open(filepath.Join(destination, "bili-saver.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			settings, _, err := st.RuntimeSettings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cfg.ApplyOverrides(settings); err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Plugins.Enabled || cfg.Teriteri.Enabled || cfg.Download.AutoDownload != withConfig || cfg.Media.Enabled != withConfig {
+				t.Fatalf("unsafe effective settings: plugins=%v site=%v download=%v media=%v", cfg.Plugins.Enabled, cfg.Teriteri.Enabled, cfg.Download.AutoDownload, cfg.Media.Enabled)
+			}
+		})
 	}
 }

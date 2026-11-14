@@ -15,6 +15,12 @@ import (
 )
 
 func relocatePaths(ctx context.Context, stage, oldRoot, destination string) error {
+	// Determine fallback policy before rewriting the persisted override layer.
+	_, snapshotErr := os.Stat(filepath.Join(stage, "startup-config.yaml"))
+	if snapshotErr != nil && !os.IsNotExist(snapshotErr) {
+		return snapshotErr
+	}
+	dataOnly := os.IsNotExist(snapshotErr)
 	uri, err := store.DatabaseURL(filepath.Join(stage, "bili-saver.db"))
 	if err != nil {
 		return err
@@ -104,7 +110,11 @@ func relocatePaths(ctx context.Context, stage, oldRoot, destination string) erro
 		}
 	}
 	if hasTable(db, "runtime_settings") {
-		for _, key := range []string{"media.root", "plugins.dir"} {
+		keys := []string{"media.root", "plugins.dir", "plugins.enabled", "teriteri.enabled"}
+		if dataOnly {
+			keys = append(keys, "download.auto_download", "media.enabled")
+		}
+		for _, key := range keys {
 			if _, err = tx.ExecContext(ctx, `DELETE FROM runtime_settings WHERE key=?`, key); err != nil {
 				return err
 			}

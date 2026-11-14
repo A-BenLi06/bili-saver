@@ -215,3 +215,7 @@ Accepted. Baseline falsely succeeded for nested relocation; candidate rejects it
 ## 2026-11-15T03:34:18+08:00 — Experiment 03: fix: preserve literal plugin resource paths in backups
 
 Accepted. Baseline failed the legitimate nested plugin resource regression. Candidate backs up and restores identical bytes and rejects nonportable traversal/absolute/separator aliases. Full archiveops and shared gate pass. No schema change. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r03-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:35:26+08:00 — Experiment 04: fix: preserve safe restore defaults after runtime overrides
+
+Accepted. Both legacy and config-aware baseline probes re-enabled hosted sites/plugins from DB overrides; legacy also re-enabled download/media. Candidate keeps node services disabled and legacy output disabled after DB settings reload, while config-aware download/media preferences remain. Full gate passes. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r04-gate.txt. Temporary fixtures only; no production or publication changes.

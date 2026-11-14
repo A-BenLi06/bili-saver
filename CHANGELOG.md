@@ -27,3 +27,5 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 - Offline relocation refuses destinations overlapping the original archive,
   including nested directories.
 - Private backups preserve literal nested plugin resource paths, including media folders.
+- Restored node safety settings survive persisted runtime overrides; legacy
+  data-only copies keep automatic downloads and media output disabled.
