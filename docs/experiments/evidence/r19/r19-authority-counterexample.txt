@@ -1,0 +1,6 @@
+--- FAIL: TestEmptyOnceSourceStopsWatching (0.05s)
+    --- FAIL: TestEmptyOnceSourceStopsWatching/once-contradictory (0.05s)
+        empty_source_test.go:51: empty source has wrong completion policy &{1 favlist 123456 {}  false 0 once 0 0 0  0  0 1 1794687206} <nil>
+FAIL
+FAIL	bili-saver/internal/app	0.861s
+FAIL

@@ -1,0 +1,8 @@
+--- FAIL: TestEmptyOnceSourceStopsWatching (0.15s)
+    --- FAIL: TestEmptyOnceSourceStopsWatching/once (0.06s)
+        empty_source_test.go:51: empty source has wrong completion policy &{1 favlist 123456 {}  true 0 once 0 0 0  0  0 1 1794686895} <nil>
+    --- FAIL: TestEmptyOnceSourceStopsWatching/once-write-failure (0.04s)
+        empty_source_test.go:44: empty-source completion write failure was hidden
+FAIL
+FAIL	bili-saver/internal/app	1.186s
+FAIL

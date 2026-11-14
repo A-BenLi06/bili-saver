@@ -44,5 +44,3 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
   content inventory and toolchain/environment identity.
 - Offline check/backup/restore reject malformed or negative schema markers
   consistently with application startup instead of coercing them with SQL CAST.
-- Explicitly empty once-only sources stop monitoring and report watch-state
-  persistence failures instead of silently continuing periodic polls.

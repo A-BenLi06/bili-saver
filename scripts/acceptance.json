@@ -8,7 +8,7 @@
         "TestPersonalFirstScanAndDeleteSourceRetention",
         "TestHTTPWiring",
         "TestAddCollectionJourney",
-        "TestEmptyOnceSourceStopsWatching"
+        "TestContradictoryEmptySourceRetainsMonitoring"
       ],
       "scope": "Authenticated add through durable queue, real workers, collector, raw snapshots, two CID identities, exact long comment and detail GET, using local upstream fixtures. Public Range is verified separately on fixture bytes. No live Bilibili or media download."
     },
