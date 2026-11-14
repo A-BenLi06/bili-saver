@@ -243,3 +243,7 @@ Rejected product change. Three baseline repetitions already reported the missing
 ## 2026-11-15T03:41:50+08:00 — Experiment 10: test: record rejected raw snapshot corruption hypothesis
 
 Rejected product change. Three baseline repetitions already detected a corrupted gzip CRC and retained the exact damaged bytes. Regression retained; no product edit. Full gate passes. Three consecutive recovery-risk probes produced no reproducible improvement, so stop this route and switch to fixed-workload allocation and broader journey fixtures. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r10-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:44:09+08:00 — Experiment 11: perf: record rejected per-copy buffer reuse experiment
+
+Rejected candidate and restored only its owned backup.go diff. B/op fell 8724864 to 6364472 (10 files), 81182748 to 55201148 (100), and 403255772 to 272358048 (500), just 27-33% versus frozen 60%. Early futility stops remaining repetitions; no speed conclusion from one noisy pair. Raw results and rejected patch retained in Temp. Keep fixed-workload benchmark; full gate passes on restored product source. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r11-gate.txt. Temporary fixtures only; no production or publication changes.
