@@ -261,3 +261,31 @@ func TestMissingMediaIsDiagnosedWithoutOriginRepair(t *testing.T) {
 		t.Fatal("diagnostic recreated media", err)
 	}
 }
+
+func TestCorruptGzipIsDiagnosedWithoutRepair(t *testing.T) {
+	root := fixture(t)
+	p := filepath.Join(root, "raw", "fixture.json.gz")
+	body, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body[len(body)-8] ^= 0xff // Corrupt CRC, leaving the compressed payload intact.
+	if err := os.WriteFile(p, body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Check(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, issue := range report.Issues {
+		found = found || issue.Kind == "snapshot"
+	}
+	if !found {
+		t.Fatal("corrupted gzip reported healthy", report)
+	}
+	after, err := os.ReadFile(p)
+	if err != nil || string(after) != string(body) {
+		t.Fatal("diagnostic rewrote forensic snapshot bytes", err)
+	}
+}

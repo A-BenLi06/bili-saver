@@ -239,3 +239,7 @@ Rejected product change. Three baseline repetitions already returned context.Can
 ## 2026-11-15T03:40:40+08:00 — Experiment 09: test: record rejected missing media false-health hypothesis
 
 Rejected product change. Three baseline repetitions already reported the missing video/asset, preserved the entire DB digest and unrelated snapshots, and did not recreate media. Keep the fault regression without changing correct recovery semantics. Full gate passes. A manifest remains a byte-copy guarantee, not an archive-completeness guarantee. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r09-gate.txt. Temporary fixtures only; no production or publication changes.
+
+## 2026-11-15T03:41:50+08:00 — Experiment 10: test: record rejected raw snapshot corruption hypothesis
+
+Rejected product change. Three baseline repetitions already detected a corrupted gzip CRC and retained the exact damaged bytes. Regression retained; no product edit. Full gate passes. Three consecutive recovery-risk probes produced no reproducible improvement, so stop this route and switch to fixed-workload allocation and broader journey fixtures. Hypothesis, baseline, frozen acceptance, rollback and limitations: docs/experiments/cycle-2026-11-15.md. Full shared gate passed; evidence: %TEMP%/bili-experiments-20261115/r10-gate.txt. Temporary fixtures only; no production or publication changes.
