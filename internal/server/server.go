@@ -52,6 +52,7 @@ type Deps struct {
 
 // Server HTTP 服务。
 type Server struct {
+	cleanup    cleanupManager
 	initErr    error
 	Deps       Deps
 	mux        *http.ServeMux

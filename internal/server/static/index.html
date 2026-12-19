@@ -288,6 +288,14 @@ mark { background:var(--accent-soft); color:var(--txt); padding:0 1px; border-ra
 .inv-file code { overflow-wrap:anywhere; }
 .inv-file span { white-space:nowrap; }
 .inv-list { margin-bottom:12px;border-bottom:1px solid var(--line); }
+.clean-view label { display:flex;align-items:baseline;gap:10px;margin:14px 0;cursor:pointer; }
+.clean-view input[type=checkbox] { flex:none;width:16px;height:16px;align-self:flex-start;accent-color:var(--info); }
+.clean-view input[type=number] { width:86px; }
+.clean-view small { display:block;overflow-wrap:anywhere; }
+.clean-view progress { width:100%;accent-color:var(--info); }
+.clean-line { padding:10px 0;border-top:1px solid var(--line); }
+.clean-view .btn { margin:10px 6px 0 0; }
+.clean-view .btn:disabled { opacity:.5;cursor:not-allowed; }
 .storage-card .donut { width:90px;height:90px; }
 .storage-card .dbig { font-size:17px; }
 .storage-card .dval { stroke-linecap:butt;transition:stroke-dasharray .7s var(--ease-soft),stroke-dashoffset .7s var(--ease-soft); }
@@ -1962,13 +1970,91 @@ const fmtU = b => { b=+b||0; if(b<1024) return b.toFixed(0)+' B';
   if(b<1048576) return (b/1024).toFixed(1)+' KB';
   if(b<1073741824) return (b/1048576).toFixed(1)+' MB';
   return (b/1073741824).toFixed(2)+' GB'; };
+function showStorageCleanup(){
+  const root=document.createElement('div');
+  root.className='inventory clean-view';
+  const labels={faces:'非 UP 主头像',uploaders:'UP 主头像',cache:'卡片头像缓存',logs:'历史压缩日志'};
+  const notes={faces:'保留归档视频作者的头像，其余本地头像将移除。',uploaders:'移除归档视频作者的本地头像，离线时可能无法显示。',cache:'移除生成卡片时缓存的头像，保留已生成的卡片。',logs:'只清理服务生成的 .log.gz 文件，历史排查记录将丢失。'};
+  const num=n=>n.toLocaleString();
+  const total=g=>num(g.files)+' 个 · '+fmtU(g.bytes);
+  let timer,closed=false,version=0,previous;
+  openModal({title:'存储清理',content:root,foot:[
+    {text:'返回存储分析',onClick:()=>showStorageAnalysis()},
+    {text:'关闭',onClick:close=>close()}
+  ],onClose:()=>{closed=true;clearTimeout(timer)}});
+  function choose(){
+    root.innerHTML=`<form>
+      <strong>选择清理范围</strong>
+      ${Object.entries(labels).map(([k,v])=>`<label><input type="checkbox" name="groups" value="${k}" ${previous?.groups?.[k]?'checked':''}><span>${v}<small>${notes[k]}</small></span></label>`).join('')}
+      <label>最后修改距今至少 <input type="number" required name="days" min="0" max="36500" value="${previous?.days??30}"> 天</label>
+      <small>填 0 包含最近修改的文件。时间按文件修改时间计算，不能反映最近查看时间。</small>
+      <p>若仍开启头像保存，后续同步可能重新下载。原图失效后可能无法找回。</p>
+      <button class="btn primary">预览清理清单</button></form>`;
+    const form=root.querySelector('form');
+    const update=()=>form.querySelector('button').disabled=!form.querySelector(':checked');
+    update();form.onchange=update;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const data=new FormData(form);
+      request({action:'preview',groups:data.getAll('groups'),days:Number(data.get('days'))});
+    };
+  }
+  async function request(payload){
+    clearTimeout(timer);
+    const seq=++version;
+    if(payload)root.querySelectorAll('button').forEach(b=>b.disabled=true);
+    try{
+      const j=await api('/system/storage/cleanup',payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'});
+      if(closed||seq!==version)return;
+      if(j.state==='idle')return choose();
+      if(j.state==='busy'){
+        root.textContent='其他管理员正在处理清理任务，请稍候。';
+        timer=setTimeout(()=>request(),2000);return;
+      }
+      previous=j;
+      const running=['scanning','deleting'].includes(j.state);
+      const ready=j.state==='ready';
+      const processed=j.removed.files+j.skipped+j.failed;
+      const heading={scanning:'正在扫描',deleting:'正在清理',ready:'清理预览',done:j.matched.files?'清理完成':'没有符合条件的文件',stopped:'任务已停止',error:'任务中断',expired:'预览已过期'}[j.state];
+      root.innerHTML=`<div class="inv-total"><strong>${heading}</strong><small>${j.days?'至少 '+j.days+' 天前修改':'不限修改时间'}</small></div>
+        <p>已扫描 ${num(j.scanned)} 项 · 匹配 ${total(j.matched)}</p>
+        ${Object.entries(j.groups).map(([k,g])=>`<div class="clean-line"><div class="inv-total"><b>${labels[k]}</b><span>${total(g)}</span></div>
+          ${(g.samples||[]).map(path=>`<small>${esc(path)}</small>`).join('')}</div>`).join('')}
+        ${j.state==='deleting'?`<progress max="${j.matched.files}" value="${processed}"></progress>`:''}
+        ${j.message?`<p>${esc(j.message)}</p>`:''}
+        ${running?'<p>关闭窗口后任务继续，可重新打开查看进度。停止不会恢复已删除的文件。</p>':''}
+        ${!ready&&j.state!=='scanning'?`<p>已删除 ${total(j.removed)} · 跳过 ${num(j.skipped)} · 失败 ${num(j.failed)}</p>`:''}
+        <small>容量为文件逻辑大小，实际释放空间以磁盘为准。每类最多显示 3 个示例。</small>
+        ${ready?`<p>预览有效至 ${new Date(j.expires*1000).toLocaleTimeString()}。执行时跳过已变化的文件。</p>
+          <label><input type="checkbox" id="cleanAck">我确认永久删除上述文件，无法撤销</label>
+          <button class="btn danger" disabled id="cleanDelete">永久删除 ${num(j.matched.files)} 个文件</button>`:''}
+        <button class="btn" id="cleanReset">${running?'停止任务':'重新选择'}</button>`;
+      root.querySelector('#cleanReset').onclick=()=>request({action:'cancel',id:j.id});
+      if(ready){
+        const del=root.querySelector('#cleanDelete');
+        root.querySelector('#cleanAck').onchange=e=>del.disabled=!e.target.checked;
+        del.onclick=()=>request({action:'delete',id:j.id});
+      }
+      if(running)timer=setTimeout(()=>request(),1000);
+    }catch(e){
+      if(closed||seq!==version)return;
+      root.innerHTML='<p>'+esc(e)+'</p><button class="btn">重新获取任务状态</button>';
+      root.querySelector('button').onclick=()=>request();
+    }
+  }
+  root.textContent='正在读取清理任务…';
+  request();
+}
 function showStorageAnalysis(){
   const root=document.createElement('div');
   root.className='inventory';
   root.textContent='正在读取统计…';
   const controller=new AbortController();
   let timer;
-  openModal({title:'存储分析',content:root,onClose:()=>{controller.abort();clearTimeout(timer)}});
+  openModal({title:'存储分析',content:root,foot:[
+    {text:'存储清理',onClick:()=>showStorageCleanup()},
+    {text:'关闭',onClick:close=>close()}
+  ],onClose:()=>{controller.abort();clearTimeout(timer)}});
   const labels={faces:'归档头像',accounts:'站内账号头像',video:'视频',unfinished:'下载临时文件',covers:'视频封面',
     images:'其他图片',raw:'原始快照',database:'数据库及日志',danmaku:'弹幕文件',subtitles:'字幕',cards:'视频卡片',
     cache:'生成缓存',derived:'其他生成文件',audio:'音频',other:'其他媒体文件'};

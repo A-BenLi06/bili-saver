@@ -39,12 +39,32 @@ func ReadArchiveStorageCached(dataDir string) ArchiveStorage {
 	return archiveResources.get(filepath.Clean(path), scanArchiveSizesProgress, time.Now)
 }
 
+// InvalidateArchiveStorage discards both completed and in-flight pre-cleanup snapshots.
+func InvalidateArchiveStorage(dataDir string) {
+	path, err := filepath.Abs(dataDir)
+	if err != nil {
+		return
+	}
+	c := &archiveResources
+	c.mu.Lock()
+	if c.path == path {
+		c.generation++
+		c.at = time.Time{}
+		c.sizes = nil
+	}
+	c.mu.Unlock()
+	storageResources.mu.Lock()
+	storageResources.at = time.Time{}
+	storageResources.mu.Unlock()
+}
+
 type archiveSizeCache struct {
-	mu    sync.Mutex
-	path  string
-	at    time.Time
-	busy  bool
-	sizes *ArchiveSizes
+	generation uint64
+	mu         sync.Mutex
+	path       string
+	at         time.Time
+	busy       bool
+	sizes      *ArchiveSizes
 }
 
 func (c *archiveSizeCache) get(path string, scan func(string, func(ArchiveSizes)) ArchiveSizes, now func() time.Time) ArchiveStorage {
@@ -55,18 +75,19 @@ func (c *archiveSizeCache) get(path string, scan func(string, func(ArchiveSizes)
 	}
 	if !c.busy && (c.at.IsZero() || now().Sub(c.at) >= 10*time.Minute) {
 		c.busy = true
+		generation := c.generation
 		go func() {
 			result := scan(path, func(progress ArchiveSizes) {
 				c.mu.Lock()
 				defer c.mu.Unlock()
-				if c.path == path && (c.sizes == nil || c.sizes.Provisional) {
+				if generation == c.generation && c.path == path && (c.sizes == nil || c.sizes.Provisional) {
 					c.sizes = &progress
 				}
 			})
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			c.busy = false
-			if c.path == path {
+			if generation == c.generation && c.path == path {
 				c.sizes, c.at = &result, now()
 			}
 		}()

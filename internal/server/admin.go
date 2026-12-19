@@ -92,6 +92,8 @@ func (s *Server) registerAdmin() {
 	m.HandleFunc("GET /api/v1/system/res", s.handleSystemRes)
 	m.HandleFunc("GET /api/v1/system/storage", s.handleStorageDetails)
 	m.HandleFunc("GET /api/v1/system/storage/files.csv", s.handleStorageFiles)
+	m.HandleFunc("GET /api/v1/system/storage/cleanup", s.handleCleanup)
+	m.Handle("POST /api/v1/system/storage/cleanup", http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.handleCleanup)))
 	m.HandleFunc("POST /api/v1/add", s.handleAdd)
 	m.HandleFunc("GET /api/v1/resolve", s.handleResolve)
 	m.HandleFunc("GET /api/v1/sources", s.handleListSources)
