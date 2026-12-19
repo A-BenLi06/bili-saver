@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"bili-saver/internal/config"
 	"bili-saver/internal/fileio"
 	"bili-saver/internal/store"
 )
@@ -64,6 +65,7 @@ type Face struct {
 
 // Localizer 拉取并落盘图床资源。
 type Localizer struct {
+	Cfg     *config.Config
 	St      *store.Store
 	DataDir string
 	UA      string
@@ -76,12 +78,13 @@ type Localizer struct {
 	inflight map[string]*imageFlight
 }
 
-func New(st *store.Store, dataDir, ua string, log *slog.Logger) *Localizer {
+func New(st *store.Store, cfg *config.Config, log *slog.Logger) *Localizer {
 	if log == nil {
 		log = slog.Default()
 	}
 	return &Localizer{
-		St: st, DataDir: dataDir, UA: ua, Log: log,
+		Cfg: cfg,
+		St:  st, DataDir: cfg.View().DataDir, UA: cfg.View().Bilibili.UserAgent, Log: log,
 		Pace:   20 * time.Millisecond,
 		client: &http.Client{Timeout: 20 * time.Second},
 	}
@@ -94,26 +97,18 @@ func (l *Localizer) SyncVideo(ctx context.Context, bvid string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("查询视频: %w", err)
 	}
-	n := 0
-	if v.Pic != "" {
-		if ok, err := l.fetchMissing(ctx, CoverRel(v.Bvid), v.Pic); err != nil {
-			l.Log.Warn("封面本地化失败", "bvid", v.Bvid, "err", err)
-		} else if ok {
-			n++
-		}
-	}
-	if v.OwnerMid > 0 && v.OwnerFace != "" {
-		if ok, err := l.fetchMissing(ctx, FaceRel(v.OwnerMid), v.OwnerFace); err != nil {
-			l.Log.Warn("UP主头像本地化失败", "mid", v.OwnerMid, "err", err)
-		} else if ok {
-			n++
-		}
+	n, err := l.syncVideoMeta(ctx, v)
+	if err != nil || !l.Cfg.View().Collector.AvatarScope.SaveCommenter() {
+		return n, err
 	}
 	faces, err := l.St.ListCommentFaces(bvid)
 	if err != nil {
 		return n, err
 	}
 	for _, f := range faces {
+		if !l.Cfg.View().Collector.AvatarScope.SaveCommenter() {
+			break
+		}
 		if err := ctx.Err(); err != nil {
 			return n, err
 		}
@@ -133,9 +128,12 @@ func (l *Localizer) Backfill(ctx context.Context, progress func(done, total int)
 	if err != nil {
 		return 0, err
 	}
-	faces, err := l.St.ListCommentFaces("")
-	if err != nil {
-		return 0, err
+	var faces []store.Face
+	if l.Cfg.View().Collector.AvatarScope.SaveCommenter() {
+		faces, err = l.St.ListCommentFaces("")
+		if err != nil {
+			return 0, err
+		}
 	}
 	total := len(videos) + len(faces)
 	done, n := 0, 0
@@ -155,6 +153,9 @@ func (l *Localizer) Backfill(ctx context.Context, progress func(done, total int)
 		}
 	}
 	for _, f := range faces {
+		if !l.Cfg.View().Collector.AvatarScope.SaveCommenter() {
+			break
+		}
 		if err := ctx.Err(); err != nil {
 			return n, err
 		}
@@ -176,14 +177,14 @@ func (l *Localizer) syncVideoMeta(ctx context.Context, v *store.Video) (int, err
 	n := 0
 	if v.Pic != "" {
 		if ok, err := l.fetchMissing(ctx, CoverRel(v.Bvid), v.Pic); err != nil {
-			l.Log.Debug("封面本地化失败", "bvid", v.Bvid, "err", err)
+			l.Log.Warn("封面本地化失败", "bvid", v.Bvid, "err", err)
 		} else if ok {
 			n++
 		}
 	}
-	if v.OwnerMid > 0 && v.OwnerFace != "" {
+	if l.Cfg.View().Collector.AvatarScope.SaveUploader() && v.OwnerMid > 0 && v.OwnerFace != "" {
 		if ok, err := l.fetchMissing(ctx, FaceRel(v.OwnerMid), v.OwnerFace); err != nil {
-			l.Log.Debug("UP主头像本地化失败", "mid", v.OwnerMid, "err", err)
+			l.Log.Warn("UP主头像本地化失败", "mid", v.OwnerMid, "err", err)
 		} else if ok {
 			n++
 		}

@@ -35,6 +35,7 @@ collector:
   comments_max: 0              # 单视频评论抓取上限（0=不限）
   sub_replies_max: 0           # 单条主楼楼中楼上限（0=不限）
   full_resync_comments: true   # 启用周期完整核对；关闭时只做增量，首次仍全量
+  avatar_scope: all           # none: no avatars, uploaders: video owners only, all: include commenters
   comment_concurrency: 2      # 全局评论在途上限（1-4），共享原有请求间隔；更改需重启
   comment_full_hours: 168     # 每7天完整核对，中间做有预算的增量；0=每轮全量
   sync_default_minutes: 360    # 监控源默认重同步间隔

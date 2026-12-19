@@ -62,13 +62,14 @@ type Config struct {
 	} `yaml:"download"`
 
 	Collector struct {
-		CommentsMax        int  `yaml:"comments_max"`         // 单视频主楼评论抓取上限（含翻页），0=不限
-		SubRepliesMax      int  `yaml:"sub_replies_max"`      // 单条主楼的楼中楼上限，0=不限
-		FullResyncComments bool `yaml:"full_resync_comments"` // 启用周期完整核对；关闭时仅日常增量（首次仍全量）
-		CommentConcurrency int  `yaml:"comment_concurrency"`  // 全局评论在途上限，1-4；仍共享 API 总限流
-		CommentFullHours   int  `yaml:"comment_full_hours"`   // 完整核对周期，默认168小时；0=每轮全量
-		SyncDefaultMinutes int  `yaml:"sync_default_minutes"` // 监控源默认重同步间隔
-		StatsResyncHours   int  `yaml:"stats_resync_hours"`   // 全库统计重同步间隔（小时），0=禁用
+		CommentsMax        int         `yaml:"comments_max"`         // 单视频主楼评论抓取上限（含翻页），0=不限
+		SubRepliesMax      int         `yaml:"sub_replies_max"`      // 单条主楼的楼中楼上限，0=不限
+		FullResyncComments bool        `yaml:"full_resync_comments"` // 启用周期完整核对；关闭时仅日常增量（首次仍全量）
+		AvatarScope        AvatarScope `yaml:"avatar_scope"`
+		CommentConcurrency int         `yaml:"comment_concurrency"`  // 全局评论在途上限，1-4；仍共享 API 总限流
+		CommentFullHours   int         `yaml:"comment_full_hours"`   // 完整核对周期，默认168小时；0=每轮全量
+		SyncDefaultMinutes int         `yaml:"sync_default_minutes"` // 监控源默认重同步间隔
+		StatsResyncHours   int         `yaml:"stats_resync_hours"`   // 全库统计重同步间隔（小时），0=禁用
 		// AdaptiveSync 自适应补档频率：按视频新发程度（<24h 加速、≥30d 冷却）与
 		// 评论/播放活跃度（统计快照增速）伸缩检测间隔；false=固定间隔旧行为。
 		AdaptiveSync bool `yaml:"adaptive_sync"`
@@ -118,6 +119,18 @@ type Config struct {
 	} `yaml:"queue"`
 }
 
+// AvatarScope controls local storage of Bilibili avatar images.
+type AvatarScope string
+
+const (
+	AvatarsNone      AvatarScope = "none"
+	AvatarsUploaders AvatarScope = "uploaders"
+	AvatarsAll       AvatarScope = "all"
+)
+
+func (s AvatarScope) SaveUploader() bool  { return s == AvatarsUploaders || s == AvatarsAll }
+func (s AvatarScope) SaveCommenter() bool { return s == AvatarsAll }
+
 // Defaults 返回内置默认值。
 func Defaults() *Config {
 	var c Config
@@ -136,6 +149,7 @@ func Defaults() *Config {
 	c.Collector.CommentsMax = 0
 	c.Collector.SubRepliesMax = 0
 	c.Collector.FullResyncComments = true
+	c.Collector.AvatarScope = AvatarsAll
 	c.Collector.CommentConcurrency = 2
 	c.Collector.CommentFullHours = 168
 	c.Collector.SyncDefaultMinutes = 360
@@ -245,6 +259,11 @@ func (c *Config) Normalize() {
 func (c *Config) Validate() error {
 	if c.Queue.StallMinutes < 1 || c.Queue.StallMinutes > 1440 {
 		return fmt.Errorf("queue.stall_minutes must be between 1 and 1440")
+	}
+	switch c.Collector.AvatarScope {
+	case AvatarsNone, AvatarsUploaders, AvatarsAll:
+	default:
+		return fmt.Errorf("collector.avatar_scope must be one of %s, %s, %s", AvatarsNone, AvatarsUploaders, AvatarsAll)
 	}
 	if c.Collector.CommentConcurrency < 1 || c.Collector.CommentConcurrency > 4 {
 		return fmt.Errorf("collector.comment_concurrency 必须在 1 到 4 之间")

@@ -178,7 +178,7 @@ func (g *Generator) loadHotComments(ctx context.Context, bvid string) []commentV
 
 // loadCommentFace 评论者头像（derived/.cache 下按 rpid 缓存）。
 func (g *Generator) loadCommentFace(ctx context.Context, rpid int64, faceURL string) image.Image {
-	if faceURL == "" {
+	if faceURL == "" || !g.Cfg.View().Collector.AvatarScope.SaveCommenter() {
 		return nil
 	}
 	cache := filepath.Join(g.Cfg.View().DataDir, "derived", ".cache", fmt.Sprintf("cmt-%d.jpg", rpid))
@@ -206,7 +206,7 @@ func (g *Generator) loadCover(ctx context.Context, v *store.Video) image.Image {
 // loadAvatar UP 主头像：images 包落盘的 media/faces/{mid}.jpg 优先，其次远端拉取
 // （带磁盘缓存），失败返回 nil（首字母占位）。
 func (g *Generator) loadAvatar(ctx context.Context, v *store.Video) image.Image {
-	if v.OwnerFace == "" {
+	if v.OwnerFace == "" || !g.Cfg.View().Collector.AvatarScope.SaveUploader() {
 		return nil
 	}
 	cache := filepath.Join(g.Cfg.View().DataDir, "media", "faces", fmt.Sprintf("%d.jpg", v.OwnerMid))

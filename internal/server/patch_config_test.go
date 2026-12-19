@@ -77,13 +77,13 @@ func TestPatchConfig(t *testing.T) {
 	// 合法变更：多种类型字段一起提交
 	w := do(`{"sync_default_minutes":120,"adaptive_sync":false,"auto_download":true,"new_add_first":false,
 		"qualities":["1080p","720p"],"media_layout":"show","concurrency":3,
-		"frontend_url":"http://x.example","comment_concurrency":3,"comment_full_hours":336}`)
+		"frontend_url":"http://x.example","avatar_scope":"uploaders","comment_concurrency":3,"comment_full_hours":336}`)
 	if w.Code != 200 {
 		t.Fatalf("合法 PATCH 应 200: %d %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
 	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	if resp["comment_concurrency"] != float64(3) || resp["comment_full_hours"] != float64(336) {
+	if resp["avatar_scope"] != "uploaders" || resp["comment_concurrency"] != float64(3) || resp["comment_full_hours"] != float64(336) {
 		t.Fatal(resp)
 	}
 	if resp["sync_default_minutes"].(float64) != 120 || resp["adaptive_sync"] != false ||
@@ -95,7 +95,7 @@ func TestPatchConfig(t *testing.T) {
 	rec2 := get("/api/v1/config")
 	var got map[string]any
 	_ = json.Unmarshal(rec2.Body.Bytes(), &got)
-	if got["comment_concurrency"] != float64(3) || got["comment_full_hours"] != float64(336) {
+	if got["avatar_scope"] != "uploaders" || got["comment_concurrency"] != float64(3) || got["comment_full_hours"] != float64(336) {
 		t.Fatal(got)
 	}
 	if got["sync_default_minutes"].(float64) != 120 || got["stats_resync_hours"].(float64) != 24 || got["new_add_first"] != false {
@@ -114,7 +114,7 @@ func TestPatchConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.Collector.CommentConcurrency != 3 || reloaded.Collector.CommentFullHours != 336 {
+	if reloaded.Collector.AvatarScope != config.AvatarsUploaders || reloaded.Collector.CommentConcurrency != 3 || reloaded.Collector.CommentFullHours != 336 {
 		t.Fatal("comment settings did not persist")
 	}
 	if reloaded.Collector.SyncDefaultMinutes != 120 || reloaded.Collector.AdaptiveSync ||
@@ -130,6 +130,7 @@ func TestPatchConfig(t *testing.T) {
 
 	// 非法值：逐个 400
 	for _, bad := range []string{
+		`{"avatar_scope":"unknown"}`,
 		`{"comment_concurrency":0}`,
 		`{"comment_concurrency":5}`,
 		`{"comment_full_hours":-1}`,

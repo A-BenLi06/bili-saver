@@ -748,6 +748,7 @@ func configPayload(c *config.Config) map[string]any {
 		"download_danmaku": c.Download.DownloadDanmaku,
 		"comments_max":     c.Collector.CommentsMax, "sub_replies_max": c.Collector.SubRepliesMax,
 		"full_resync_comments": c.Collector.FullResyncComments,
+		"avatar_scope":         c.Collector.AvatarScope,
 		"comment_concurrency":  c.Collector.CommentConcurrency,
 		"comment_full_hours":   c.Collector.CommentFullHours,
 		"sync_default_minutes": c.Collector.SyncDefaultMinutes,
@@ -871,6 +872,9 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.FullResyncComments != nil {
 			c.Collector.FullResyncComments = *req.FullResyncComments
+		}
+		if req.AvatarScope != nil {
+			c.Collector.AvatarScope = *req.AvatarScope
 		}
 		if req.CommentConcurrency != nil {
 			c.Collector.CommentConcurrency = *req.CommentConcurrency

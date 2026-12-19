@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"bili-saver/internal/config"
 	"bili-saver/internal/store"
 )
 
@@ -63,7 +64,7 @@ func TestSyncVideoLocalizesAndSkipsExisting(t *testing.T) {
 
 	st := seedStore(t, srv.URL)
 	dataDir := t.TempDir()
-	l := New(st, dataDir, "test-ua", nil)
+	l := newTestLocalizer(st, dataDir)
 	l.Pace = 0
 
 	// 封面 + UP主 + 2 个去重后的评论者 = 4
@@ -136,7 +137,7 @@ func TestBackfillCoversAllVideosAndFaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	dataDir := t.TempDir()
-	l := New(st, dataDir, "test-ua", nil)
+	l := newTestLocalizer(st, dataDir)
 	l.Pace = 0
 
 	var lastDone, lastTotal int
@@ -165,7 +166,7 @@ func TestSyncVideoFetchFailureIsNonFatal(t *testing.T) {
 
 	st := seedStore(t, srv.URL)
 	dataDir := t.TempDir()
-	l := New(st, dataDir, "test-ua", nil)
+	l := newTestLocalizer(st, dataDir)
 	l.Pace = 0
 
 	n, err := l.SyncVideo(context.Background(), "BV1ImgTest01")
@@ -198,5 +199,45 @@ func TestListCommentFacesDedup(t *testing.T) {
 	}
 	if none, err := st.ListCommentFaces("BV1Nope"); err != nil || len(none) != 0 {
 		t.Fatalf("无评论视频应返回空: %v %d", err, len(none))
+	}
+}
+
+func newTestLocalizer(st *store.Store, dir string) *Localizer {
+	cfg := config.Defaults()
+	cfg.DataDir = dir
+	cfg.Bilibili.UserAgent = "test-ua"
+	return New(st, cfg, nil)
+}
+
+func TestAvatarScope(t *testing.T) {
+	for _, bulk := range []bool{false, true} {
+		for scope, want := range map[config.AvatarScope]int{config.AvatarsNone: 1, config.AvatarsUploaders: 2, config.AvatarsAll: 4} {
+			mode := "sync"
+			if bulk {
+				mode = "backfill"
+			}
+			t.Run(mode+"/"+string(scope), func(t *testing.T) {
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if scope != config.AvatarsAll && r.URL.Path != "/cover-01.jpg" && !(scope == config.AvatarsUploaders && r.URL.Path == "/face-42.jpg") {
+						t.Errorf("unexpected request %s", r.URL.Path)
+					}
+					_, _ = w.Write(fakeJPEG())
+				}))
+				defer srv.Close()
+				l := newTestLocalizer(seedStore(t, srv.URL), t.TempDir())
+				l.Pace = 0
+				l.Cfg.Collector.AvatarScope = scope
+				var n int
+				var err error
+				if bulk {
+					n, err = l.Backfill(context.Background(), nil)
+				} else {
+					n, err = l.SyncVideo(context.Background(), "BV1ImgTest01")
+				}
+				if err != nil || n != want || CoverURL(l.DataDir, "BV1ImgTest01") == "" || (FaceURL(l.DataDir, 42) != "") != (want >= 2) || (FaceURL(l.DataDir, 1001) != "") != (want == 4) {
+					t.Fatalf("saved %d files, want %d, error %v", n, want, err)
+				}
+			})
+		}
 	}
 }

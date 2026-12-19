@@ -9,6 +9,8 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 ### Added
 
+- Choose whether to save no avatars, video uploader avatars only, or uploader and commenter avatars. Existing files are retained.
+
 - Journey evidence now includes a reconstructable maintained-source snapshot,
   content inventory and toolchain/environment identity.
 - Repeatable core journeys now exercise real HTTP add/collection and failure/retry,

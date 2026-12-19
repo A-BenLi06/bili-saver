@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -211,5 +213,19 @@ func TestSanitizeName(t *testing.T) {
 	}
 	if got := sanitizeName(""); got != "unknown" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestCardAvatarScope(t *testing.T) {
+	g, _, _ := newTestGen(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected avatar request %s", r.URL.Path)
+	}))
+	defer srv.Close()
+	g.Cfg.Collector.AvatarScope = config.AvatarsNone
+	g.loadAvatar(context.Background(), &store.Video{OwnerMid: 42, OwnerFace: srv.URL + "/owner"})
+	for _, scope := range []config.AvatarScope{config.AvatarsNone, config.AvatarsUploaders} {
+		g.Cfg.Collector.AvatarScope = scope
+		g.loadCommentFace(context.Background(), 1, srv.URL+"/comment")
 	}
 }

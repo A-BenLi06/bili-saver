@@ -1,5 +1,17 @@
 # Walkthrough
 
+## 2026-12-19T13:04:36+08:00 — Avatar saving scope
+
+Added collector.avatar_scope to the collection settings and configuration API.
+The default all preserves existing behavior. Uploaders-only and none avoid
+enumerating comment avatars, and card generation follows the same policy.
+Covers, original metadata and previously saved files remain intact.
+
+Verified all three modes with a local image server, card request suppression,
+PATCH validation and persisted settings. The shared build initially encountered
+unfinished storage routes and helpers. Python scripts/check.py and JavaScript
+syntax checks passed in a temporary clone containing only this change.
+
 ## 2026-11-12T14:47:19+08:00 — Configure CI/CD
 
 The requested delivery scope is GitHub Releases and GHCR images, without server

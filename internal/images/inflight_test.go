@@ -26,7 +26,7 @@ func TestSharedImageDownloadAndCancelableWait(t *testing.T) {
 		w.Write(fakeJPEG())
 	}))
 	defer srv.Close()
-	l := New(nil, t.TempDir(), "test", nil)
+	l := newTestLocalizer(nil, t.TempDir())
 	l.Pace = 0
 	var once sync.Once
 	release := func() { once.Do(func() { close(gate) }) }
@@ -81,7 +81,7 @@ func TestImageOversizeFailsAndRetrySucceeds(t *testing.T) {
 		w.Write(fakeJPEG())
 	}))
 	defer srv.Close()
-	l := New(nil, t.TempDir(), "test", nil)
+	l := newTestLocalizer(nil, t.TempDir())
 	l.Pace = 0
 	rel := FaceRel(42)
 	if ok, err := l.fetchMissing(t.Context(), rel, srv.URL); ok || err == nil {

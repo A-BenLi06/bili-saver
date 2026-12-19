@@ -131,7 +131,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 	mgr.StallTimeout = time.Duration(cfg.View().Queue.StallMinutes) * time.Minute
 	med := media.New(st, cfg, log)
 	cardGen := card.New(st, cfg, log)
-	img := images.New(st, cfg.View().DataDir, cfg.View().Bilibili.UserAgent, log)
+	img := images.New(st, cfg, log)
 	lv := levels.New(st, cfg.View().DataDir, api, log)
 	if err := st.EnsureDefaultLibrary(cfg.View().Media.Root, cfg.View().Media.Layout, cfg.View().Media.LinkMode); err != nil {
 		st.Close()
