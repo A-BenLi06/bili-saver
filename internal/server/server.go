@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 
 	"bili-saver/internal/adapter/teriteri"
 	"bili-saver/internal/adapter/teriteriadmin"
@@ -33,19 +34,20 @@ var staticFS embed.FS
 
 // Deps 汇集服务器依赖。
 type Deps struct {
-	Vault       *nodeauth.Vault
-	PluginToken string
-	Cfg         *config.Config
-	St          *store.Store
-	API         *biliapi.Client
-	Col         *collector.Collector
-	Dl          *downloader.Downloader
-	Mgr         *jobs.Manager
-	Bus         *plugin.Bus
-	Med         *media.Bridge
-	Card        *card.Generator
-	Log         *slog.Logger
-	Teri        *teriteriweb.Web // teriteri 多端站点管理（nil 则无一键安装能力）
+	ArchiveWrites *sync.RWMutex
+	Vault         *nodeauth.Vault
+	PluginToken   string
+	Cfg           *config.Config
+	St            *store.Store
+	API           *biliapi.Client
+	Col           *collector.Collector
+	Dl            *downloader.Downloader
+	Mgr           *jobs.Manager
+	Bus           *plugin.Bus
+	Med           *media.Bridge
+	Card          *card.Generator
+	Log           *slog.Logger
+	Teri          *teriteriweb.Web // teriteri 多端站点管理（nil 则无一键安装能力）
 	// ConfigPath 配置文件路径；非空时 PATCH /api/v1/config 会把变更写盘（.bak 备份）。
 	ConfigPath string
 }

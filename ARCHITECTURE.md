@@ -10,7 +10,7 @@
 
 1. **数据忠诚（最高优先级）**，三层机制保障：
    - **origin / derived 分层**：B 站原始数据（`raw/` 快照 + `media/` + origin 标注的表行）与一切生成数据（`derived/` + `origin=plugin:*` 的表行）物理与逻辑分离。核心插件回写协议**只允许 derived 层**；外部插件属于可信本机程序，仍具有操作系统用户的文件权限，不构成进程沙箱。
-   - **只增不删**：评论/弹幕消失时标记 `status='deleted' + deleted_at`，正文与原始 JSON 永久保留；统计数字按时间序列追加（`video_stats_history`）。
+   - **自动采集只增不删**：评论/弹幕消失时标记 `status='deleted' + deleted_at`，自动流程保留正文与原始 JSON。管理员可在存储清理中预览并明确确认永久删除指定归档类别，按视频整组移除评论或弹幕并重置同步状态。清理与采集、下载和快照写入互斥，数据库先提交，文件随后分批移除，失败或停止时已完成的批次不会回滚；统计数字按时间序列追加（`video_stats_history`）。
    - **快照先行**：所有 B 站 API 响应先 gzip 落盘（`raw/`）再解析，接口变更可离线重解析。
 2. **消失检测必须防误判**（详见 §6.2）：接口截断/降级导致的"假消失"会被防御机制拦截，宁可不标也不制造虚假消失记录。
 3. **本体=控制台，观看=外部前端**：管理页只做状态/完整度/审计，不内嵌播放。
@@ -146,7 +146,7 @@ deploy/     Dockerfile(含 ffmpeg) / Dockerfile.teriteri(前端+nginx) / compose
 
 **2026-10-03 执行性能补索引**：idx_danmaku_export(cid,timepoint) 支撑弹幕按时间/行 ID 顺序导出；idx_comments_faces(bvid,member_mid,member_face) 是有效头像的部分覆盖索引。均由 schema.sql 的 IF NOT EXISTS 在启动时幂等补建，schema_meta 仍 v12，不删除历史行。索引新增空间与写维护成本见 [执行性能报告](docs/performance/2026-10-03-execution.md)。
 
-**v13（2026-10-08，评论流水线与断点）**：基线幂等新增 comment_sync_state、comment_scan_state、comment_scan_roots、comment_scan_seen；idx_comment_root_sweep 部分索引用于旧楼轮转抽查，待处理楼队列索引按 bvid/done/next_pn/root 排发。原始评论、该页覆盖 ID、下一主楼游标与楼中楼页码同事务提交；完成全量后的防御对账与断点确认亦同事务，重启不得把同一轮重复计作两轮异常确认。临时运行表允许清理，comments/danmaku 仍永不物理删除。schema_meta 标记为 13，旧库自动升级并可重复启动。
+**v13（2026-10-08，评论流水线与断点）**：基线幂等新增 comment_sync_state、comment_scan_state、comment_scan_roots、comment_scan_seen；idx_comment_root_sweep 部分索引用于旧楼轮转抽查，待处理楼队列索引按 bvid/done/next_pn/root 排发。原始评论、该页覆盖 ID、下一主楼游标与楼中楼页码同事务提交；完成全量后的防御对账与断点确认亦同事务，重启不得把同一轮重复计作两轮异常确认。临时运行表允许清理，自动对账不会物理删除 comments/danmaku。schema_meta 标记为 13，旧库自动升级并可重复启动。
 
 **space_posts（v10）**：UP主动态/图文（专栏）归档（origin=bilibili）。数据源=polymer 动态 feed（免 wbi；传统专栏列表接口已死，专栏经 feed 的 ARTICLE/图文类归档）。只增不删：动态消失标 deleted_at，feed 拉到底才标记、大面积消失（>50 条且 >30%）跳过（对齐弹幕防御）。每条保留官方原始 JSON（raw 列 + raw/ 快照双份）。动态视频（AV 类动态）提取 bvid 可提交归档。范围勾选 sources.space_scope：video/dynamic/dynamic_video/article/bangumi 逗号子集（bangumi=追番/追剧列表，`/x/space/bangumi/follow/list` 实测可用，kind=bangumi 归档、取关/下架可标记消失），空/`all`=全部、`none`=全关，采集页与监控源编辑均可勾选。查询端点 GET /api/v1/sources/{id}/posts。全部 `ensureColumn`/`IF NOT EXISTS` 幂等，老库启动自动升级。
 

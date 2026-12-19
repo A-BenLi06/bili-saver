@@ -22,18 +22,22 @@ import (
 )
 
 type cleanupManager struct {
-	mu  sync.Mutex
-	job *cleanupJob
+	closed bool
+	wg     sync.WaitGroup
+	mu     sync.Mutex
+	job    *cleanupJob
 }
 
 type cleanupRequest struct {
-	Action string   `json:"action"`
-	ID     string   `json:"id"`
-	Groups []string `json:"groups"`
-	Days   int      `json:"days"`
+	ConfirmArchive bool     `json:"confirm_archive"`
+	Action         string   `json:"action"`
+	ID             string   `json:"id"`
+	Groups         []string `json:"groups"`
+	Days           int      `json:"days"`
 }
 
 type cleanupTotal struct {
+	Rows    int64    `json:"rows"`
 	Files   int      `json:"files"`
 	Bytes   int64    `json:"bytes"`
 	Samples []string `json:"samples,omitempty"`
@@ -54,6 +58,7 @@ type cleanupStatus struct {
 }
 
 type cleanupJob struct {
+	archive *archivePlan
 	owner   int64
 	dataDir string
 	cancel  context.CancelFunc
@@ -109,6 +114,10 @@ func (s *Server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	j := m.job
+	if m.closed {
+		errJSON(w, 503, errStr("服务正在关闭"))
+		return
+	}
 	if req.Action == "preview" {
 		if j != nil && j.running() {
 			errJSON(w, 409, errStr("已有清理任务运行中"))
@@ -120,7 +129,7 @@ func (s *Server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 		}
 		groups := map[string]*cleanupTotal{}
 		for _, key := range req.Groups {
-			if cleanupDirs[key] == "" {
+			if cleanupDirs[key] == "" && !archiveGroups[key] {
 				errJSON(w, 400, errStr("未知清理项"))
 				return
 			}
@@ -131,7 +140,8 @@ func (s *Server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 			status: cleanupStatus{ID: nodeauth.Token(), State: "scanning", Groups: groups, Days: req.Days},
 			plan:   map[string][]cleanupEntry{}, dirs: map[string]os.FileInfo{}}
 		m.job = j
-		go s.runCleanup(ctx, j, false)
+		m.wg.Add(1)
+		go func() { defer m.wg.Done(); s.runCleanup(ctx, j, false) }()
 	} else {
 		if j == nil || j.owner != user.ID || req.ID != j.status.ID {
 			errJSON(w, 409, errStr("任务已变更，请重新预览"))
@@ -151,10 +161,24 @@ func (s *Server) handleCleanup(w http.ResponseWriter, r *http.Request) {
 				errJSON(w, 409, errStr("预览已失效，请重新扫描"))
 				return
 			}
+			if j.archive != nil {
+				if !req.ConfirmArchive {
+					errJSON(w, 400, errStr("请明确确认删除归档数据"))
+					return
+				}
+				if gate := s.Deps.ArchiveWrites; gate != nil && !gate.TryLock() {
+					errJSON(w, 409, errStr("采集或下载正在写入，请稍后重试，预览已保留"))
+					return
+				}
+			}
 			ctx, cancel := context.WithCancel(context.Background())
 			j.cancel = cancel
 			j.status.State = "deleting"
-			go s.runCleanup(ctx, j, true)
+			m.wg.Add(1)
+			go func() {
+				defer m.wg.Done()
+				s.runCleanup(ctx, j, true)
+			}()
 		default:
 			errJSON(w, 400, errStr("未知清理操作"))
 			return
@@ -182,8 +206,11 @@ func (s *Server) runCleanup(ctx context.Context, j *cleanupJob, remove bool) {
 	case err != nil:
 		st.State = "error"
 		st.Message = "无法核实目录或归档信息，任务已停止。请检查服务日志。"
+		if errors.Is(err, errCleanupChanged) {
+			st.Message = err.Error()
+		}
 		slog.Warn("storage cleanup stopped", "error", err)
-	case !remove && st.Matched.Files > 0:
+	case !remove && (st.Matched.Files > 0 || st.Matched.Rows > 0):
 		st.State = "ready"
 		const ttl = 15 * time.Minute
 		st.Expires = time.Now().Add(ttl).Unix()
@@ -193,6 +220,7 @@ func (s *Server) runCleanup(ctx context.Context, j *cleanupJob, remove bool) {
 			defer m.mu.Unlock()
 			if current := m.job; current != nil && current.status.ID == id && current.status.State == "ready" {
 				current.plan = nil
+				current.archive = nil
 				current.status.State = "expired"
 			}
 		})
@@ -202,9 +230,10 @@ func (s *Server) runCleanup(ctx context.Context, j *cleanupJob, remove bool) {
 	j.cancel()
 	if st.State != "ready" {
 		j.plan = nil
+		j.archive = nil
 	}
 	if remove {
-		slog.Info("storage cleanup", "admin", j.owner, "state", st.State, "removed", st.Removed.Files, "bytes", st.Removed.Bytes, "skipped", st.Skipped, "failed", st.Failed)
+		slog.Info("storage cleanup", "admin", j.owner, "state", st.State, "removed", st.Removed.Files, "rows", st.Removed.Rows, "bytes", st.Removed.Bytes, "skipped", st.Skipped, "failed", st.Failed)
 	}
 }
 
@@ -276,10 +305,16 @@ func openCleanupDir(root *os.Root, dir string) (*os.Root, os.FileInfo, error) {
 
 func (s *Server) processCleanup(ctx context.Context, j *cleanupJob, remove bool) error {
 	root, err := os.OpenRoot(j.dataDir)
+	if err == nil {
+		defer root.Close()
+		err = s.cleanArchive(ctx, j, root, remove)
+	}
+	if remove && j.archive != nil && s.Deps.ArchiveWrites != nil {
+		s.Deps.ArchiveWrites.Unlock()
+	}
 	if err != nil {
 		return err
 	}
-	defer root.Close()
 	var owners map[int64]bool
 	selected := map[string]bool{}
 	for key := range j.status.Groups {

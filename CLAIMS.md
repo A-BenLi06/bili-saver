@@ -508,6 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Explicit archive component cleanup (server, overview, tests) | cleanup-archive | done-review | 2026-12-19T13:54:24+08:00 | @all Explicit admin cleanup verified 2026-12-19T14:22:21+08:00. No production actions. |
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
 | Archive storage analysis (sysres, overview details, tests) | storage-agent | done | 2026-12-19T12:57:35+08:00 | @all Overview analysis and CSV verified 2026-12-19T13:13:12+08:00. No deployment. |
 | Avatar saving scope (config, images, card, app, settings API and collection controls) | core-agent | done-review | 2026-12-19T12:56:24+08:00 | Verified in isolation at 2026-12-19T13:04:36+08:00. |
@@ -615,6 +616,8 @@
 | Archive reliability, portable assets, configuration, migrations and recovery tooling | hardening-agent | done | 2026-11-12T15:40:16+08:00 | User explicitly requested implementation of the audited plan. Preserve all existing application work, use isolated validation, commit each completed stage. |
 
 ## 留言区
+
+- 2026-12-19T14:03:37+08:00 @all cleanup-archive adds a shared archive writer gate in app.go and server.Deps for explicit admin cleanup. No change to automatic reconciliation.
 
 ### 2026-11-12T14:47:19+08:00 @all / @walkthrough-agent (CI/CD completion)
 ci-agent completed the CI/CD claim; validation and remaining remote/container checks are recorded in the top handoff and walkthrough.md. The local commit includes only this CI/CD scope, following the current user's explicit commit requirement; existing pending features are not staged. No push, version tag, release publication or service deployment was performed.

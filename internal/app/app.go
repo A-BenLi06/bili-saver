@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -34,6 +35,7 @@ import (
 
 // App 持有全部组件引用。
 type App struct {
+	archiveWrites  sync.RWMutex
 	guard          *archiveguard.Lock
 	vault          *nodeauth.Vault
 	pluginToken    string
@@ -125,7 +127,7 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 		Token:   pluginToken,
 	})
 	col := collector.New(st, api, cfg, log, asyncEmitter{bus})
-	api.SetSnapshotHook(col.SnapshotHook())
+	snapshot := col.SnapshotHook()
 	dl := downloader.New(st, api, cfg, log, asyncEmitter{bus})
 	mgr := jobs.NewManager(st, log, cfg.View().Download.Concurrency)
 	mgr.StallTimeout = time.Duration(cfg.View().Queue.StallMinutes) * time.Minute
@@ -138,6 +140,11 @@ func New(cfg *config.Config, log *slog.Logger) (*App, error) {
 		return nil, fmt.Errorf("initialize default library: %w", err)
 	}
 	a := &App{guard: guard, vault: vault, pluginToken: pluginToken, Cfg: cfg, Log: log, St: st, API: api, Col: col, Dl: dl, Mgr: mgr, Bus: bus, Med: med, Card: cardGen, Img: img, Lv: lv}
+	api.SetSnapshotHook(func(ctx context.Context, endpoint string, params url.Values, status int, body []byte) error {
+		a.archiveWrites.RLock()
+		defer a.archiveWrites.RUnlock()
+		return snapshot(ctx, endpoint, params, status, body)
+	})
 	if cfg.View().Teriteri.Enabled {
 		a.Teri = teriteriweb.New(cfg, log)
 		// 首页轮播取归档库最新可播视频的本地封面（构建期写入 client）
@@ -193,9 +200,16 @@ func mkdirs(cfg *config.Config) error {
 
 // registerJobs 注册任务类型。
 func (a *App) registerJobs() {
-	a.Mgr.RegisterVideo("archive", a.jobArchive)
-	a.Mgr.RegisterVideo("download", a.jobDownload)
-	a.Mgr.RegisterVideo("user_download", a.jobUserDownload)
+	guarded := func(h jobs.Handler) jobs.Handler {
+		return func(ctx context.Context, j *store.Job, progress jobs.ProgressFn) error {
+			a.archiveWrites.RLock()
+			defer a.archiveWrites.RUnlock()
+			return h(ctx, j, progress)
+		}
+	}
+	a.Mgr.RegisterVideo("archive", guarded(a.jobArchive))
+	a.Mgr.RegisterVideo("download", guarded(a.jobDownload))
+	a.Mgr.RegisterVideo("user_download", guarded(a.jobUserDownload))
 	a.Mgr.Register("sync_source", a.jobSyncSource)
 	a.Mgr.Register("sync_stats_all", a.jobSyncStatsAll)
 	a.Mgr.RegisterVideo("touch_stats", a.jobTouchStats)
@@ -675,7 +689,8 @@ func (a *App) ExpandSource(ctx context.Context, src *store.Source) (*resolver.Ex
 func (a *App) HTTPHandler() http.Handler {
 	if a.Srv == nil {
 		a.Srv = server.New(server.Deps{
-			Cfg: a.Cfg, St: a.St, API: a.API, Col: a.Col, Dl: a.Dl,
+			ArchiveWrites: &a.archiveWrites,
+			Cfg:           a.Cfg, St: a.St, API: a.API, Col: a.Col, Dl: a.Dl,
 			Mgr: a.Mgr, Bus: a.Bus, Med: a.Med, Card: a.Card, Log: a.Log,
 			Teri: a.Teri, ConfigPath: a.CfgPath, Vault: a.vault, PluginToken: a.pluginToken,
 		})
@@ -739,6 +754,9 @@ func (a *App) Serve(ctx context.Context) error {
 
 func (a *App) Close() error {
 	a.closeOnce.Do(func() {
+		if a.Srv != nil {
+			a.Srv.StopCleanup()
+		}
 		if a.Bus != nil {
 			a.Bus.Cancel()
 		}

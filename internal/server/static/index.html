@@ -1974,9 +1974,16 @@ function showStorageCleanup(){
   const root=document.createElement('div');
   root.className='inventory clean-view';
   const labels={faces:'非 UP 主头像',uploaders:'UP 主头像',cache:'卡片头像缓存',logs:'历史压缩日志'};
-  const notes={faces:'保留归档视频作者的头像，其余本地头像将移除。',uploaders:'移除归档视频作者的本地头像，离线时可能无法显示。',cache:'移除生成卡片时缓存的头像，保留已生成的卡片。',logs:'只清理服务生成的 .log.gz 文件，历史排查记录将丢失。'};
+  const archive={video:'视频文件',comments:'归档评论',danmaku:'归档弹幕',raw:'原始快照',checkpoints:'下载断点'};
+  const notes={faces:'保留归档视频作者的头像，其余本地头像将移除。',uploaders:'移除归档视频作者的本地头像，离线时可能无法显示。',cache:'移除生成卡片时缓存的头像，保留已生成的卡片。',logs:'只清理服务生成的 .log.gz 文件，历史排查记录将丢失。',
+    video:'移除下载的视频及其索引，保留视频条目。关联用户将无法播放，媒体库链接可能失效。',
+    comments:'按视频整组删除评论、回复、已消失的评论和搜索索引。保留站内用户发言。',
+    danmaku:'按视频整组删除弹幕记录、原始分段和 XML 导出。保留站内弹幕。',
+    raw:'移除原始响应和快照索引，失去相应的回溯与回填依据。保留结构化记录。',
+    checkpoints:'清除未完成的音视频分段、续传状态及合并临时文件。下次需重新下载。'};
+  const option=([k,v])=>`<label><input type="checkbox" name="groups" value="${k}" ${labels[k]&&previous?.groups?.[k]?'checked':''}><span>${v}<small>${notes[k]}</small></span></label>`;
   const num=n=>n.toLocaleString();
-  const total=g=>num(g.files)+' 个 · '+fmtU(g.bytes);
+  const total=g=>[g.files||!g.rows?num(g.files)+' 个文件 · '+fmtU(g.bytes):'',g.rows?num(g.rows)+' 条记录':''].filter(Boolean).join(' · ');
   let timer,closed=false,version=0,previous;
   openModal({title:'存储清理',content:root,foot:[
     {text:'返回存储分析',onClick:()=>showStorageAnalysis()},
@@ -1985,9 +1992,12 @@ function showStorageCleanup(){
   function choose(){
     root.innerHTML=`<form>
       <strong>选择清理范围</strong>
-      ${Object.entries(labels).map(([k,v])=>`<label><input type="checkbox" name="groups" value="${k}" ${previous?.groups?.[k]?'checked':''}><span>${v}<small>${notes[k]}</small></span></label>`).join('')}
-      <label>最后修改距今至少 <input type="number" required name="days" min="0" max="36500" value="${previous?.days??30}"> 天</label>
-      <small>填 0 包含最近修改的文件。时间按文件修改时间计算，不能反映最近查看时间。</small>
+      ${Object.entries(labels).map(option).join('')}
+      <strong style="color:var(--err)">永久清理归档数据 · 影响所有用户</strong>
+      <small>仅选择已备份或确定不再需要的内容。同步可能重新采集，已消失的内容可能永久丢失。</small>
+      ${Object.entries(archive).map(option).join('')}
+      <label>保留最近 <input type="number" required name="days" min="0" max="36500" value="${previous?.days??30}"> 天</label>
+      <small>填 0 不限时间。文件按最后修改时间和关联记录时间筛选。评论、弹幕以每个视频最近观测或标记消失的时间为准。断点按目录整组保留。</small>
       <p>若仍开启头像保存，后续同步可能重新下载。原图失效后可能无法找回。</p>
       <button class="btn primary">预览清理清单</button></form>`;
     const form=root.querySelector('form');
@@ -2014,26 +2024,29 @@ function showStorageCleanup(){
       previous=j;
       const running=['scanning','deleting'].includes(j.state);
       const ready=j.state==='ready';
-      const processed=j.removed.files+j.skipped+j.failed;
-      const heading={scanning:'正在扫描',deleting:'正在清理',ready:'清理预览',done:j.matched.files?'清理完成':'没有符合条件的文件',stopped:'任务已停止',error:'任务中断',expired:'预览已过期'}[j.state];
+      const danger=Object.keys(j.groups).some(k=>archive[k]);
+      const processed=j.removed.files+j.removed.rows+j.skipped+j.failed;
+      const heading={scanning:'正在扫描',deleting:'正在清理',ready:'清理预览',done:j.matched.files||j.matched.rows?'清理完成':'没有符合条件的文件',stopped:'任务已停止',error:'任务中断',expired:'预览已过期'}[j.state];
       root.innerHTML=`<div class="inv-total"><strong>${heading}</strong><small>${j.days?'至少 '+j.days+' 天前修改':'不限修改时间'}</small></div>
         <p>已扫描 ${num(j.scanned)} 项 · 匹配 ${total(j.matched)}</p>
-        ${Object.entries(j.groups).map(([k,g])=>`<div class="clean-line"><div class="inv-total"><b>${labels[k]}</b><span>${total(g)}</span></div>
+        ${Object.entries(j.groups).map(([k,g])=>`<div class="clean-line"><div class="inv-total"><b>${labels[k]||archive[k]}</b><span>${total(g)}</span></div>
           ${(g.samples||[]).map(path=>`<small>${esc(path)}</small>`).join('')}</div>`).join('')}
-        ${j.state==='deleting'?`<progress max="${j.matched.files}" value="${processed}"></progress>`:''}
+        ${j.state==='deleting'?`<progress max="${j.matched.files+j.matched.rows}" value="${processed}"></progress>`:''}
         ${j.message?`<p>${esc(j.message)}</p>`:''}
         ${running?'<p>关闭窗口后任务继续，可重新打开查看进度。停止不会恢复已删除的文件。</p>':''}
         ${!ready&&j.state!=='scanning'?`<p>已删除 ${total(j.removed)} · 跳过 ${num(j.skipped)} · 失败 ${num(j.failed)}</p>`:''}
-        <small>容量为文件逻辑大小，实际释放空间以磁盘为准。每类最多显示 3 个示例。</small>
-        ${ready?`<p>预览有效至 ${new Date(j.expires*1000).toLocaleTimeString()}。执行时跳过已变化的文件。</p>
-          <label><input type="checkbox" id="cleanAck">我确认永久删除上述文件，无法撤销</label>
-          <button class="btn danger" disabled id="cleanDelete">永久删除 ${num(j.matched.files)} 个文件</button>`:''}
+        <small>仅计算文件逻辑大小。数据库删除记录后可复用空间，文件不一定立即缩小。每类最多显示 3 个示例。</small>
+        ${ready?`<p>预览有效至 ${new Date(j.expires*1000).toLocaleTimeString()}。归档清单有变化时需重新预览。</p>
+          ${danger?'<label><input type="checkbox" id="archiveAck">我了解这会影响所有用户，历史归档可能无法恢复</label>':''}
+          <label><input type="checkbox" id="cleanAck">我确认永久删除以上所选数据，无法撤销</label>
+          <button class="btn danger" disabled id="cleanDelete">永久删除 · ${total(j.matched)}</button>`:''}
         <button class="btn" id="cleanReset">${running?'停止任务':'重新选择'}</button>`;
       root.querySelector('#cleanReset').onclick=()=>request({action:'cancel',id:j.id});
       if(ready){
         const del=root.querySelector('#cleanDelete');
-        root.querySelector('#cleanAck').onchange=e=>del.disabled=!e.target.checked;
-        del.onclick=()=>request({action:'delete',id:j.id});
+        const checks=[...root.querySelectorAll('input[type=checkbox]')];
+        checks.forEach(check=>check.onchange=()=>del.disabled=!checks.every(c=>c.checked));
+        del.onclick=()=>request({action:'delete',id:j.id,confirm_archive:!!root.querySelector('#archiveAck:checked')});
       }
       if(running)timer=setTimeout(()=>request(),1000);
     }catch(e){
