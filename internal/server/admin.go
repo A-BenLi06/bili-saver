@@ -90,6 +90,8 @@ func (s *Server) registerAdmin() {
 	m.HandleFunc("GET /api/v1/stats", s.handleStats)
 	m.HandleFunc("GET /api/v1/live", s.handleLive)
 	m.HandleFunc("GET /api/v1/system/res", s.handleSystemRes)
+	m.HandleFunc("GET /api/v1/system/storage", s.handleStorageDetails)
+	m.HandleFunc("GET /api/v1/system/storage/files.csv", s.handleStorageFiles)
 	m.HandleFunc("POST /api/v1/add", s.handleAdd)
 	m.HandleFunc("GET /api/v1/resolve", s.handleResolve)
 	m.HandleFunc("GET /api/v1/sources", s.handleListSources)

@@ -264,6 +264,30 @@ mark { background:var(--accent-soft); color:var(--txt); padding:0 1px; border-ra
 .rescard { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
 .rescard-wide { grid-column:1/-1; }
 .storage-body { min-width:0;display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;gap:12px; }
+.inv-link { border:0;background:none;padding:0;color:var(--info);cursor:pointer;font-size:12px; }
+.storage-card .inv-link { float:right; }
+.modal-box:has(.inventory) { max-width:690px; }
+.inventory { font-size:13px;font-variant-numeric:tabular-nums; }
+.inventory small { color:var(--sub);font-size:12px; }
+.inv-total,.inv-controls,.inv-file { display:flex;justify-content:space-between;gap:8px;align-items:baseline; }
+.inv-total { flex-wrap:wrap; }
+.inv-total strong { font-size:18px; }
+.inv-controls select { width:auto;max-width:55%;font-size:12px; }
+.inv-row { display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:right;padding:9px 0;align-items:center; }
+.inv-row>span:first-child { text-align:left;overflow-wrap:anywhere; }
+.inventory>div.inv-row { color:var(--sub);font-size:12px; }
+.inventory details { border-top:1px solid var(--line); }
+.inventory summary { cursor:pointer; }
+.inventory summary:hover { background:var(--hover); }
+.inventory summary>span:first-child:before { content:"▸ ";color:var(--sub); }
+.inventory details[open] summary>span:first-child:before { content:"▾ "; }
+.inv-row small { display:block; }
+.inv-row i { display:block;height:3px;background:var(--info);margin:3px 0 0 auto; }
+.inv-row span:last-child i { background:var(--accent); }
+.inv-file { font-size:12px;margin:6px 0; }
+.inv-file code { overflow-wrap:anywhere; }
+.inv-file span { white-space:nowrap; }
+.inv-list { margin-bottom:12px;border-bottom:1px solid var(--line); }
 .storage-card .donut { width:90px;height:90px; }
 .storage-card .dbig { font-size:17px; }
 .storage-card .dval { stroke-linecap:butt;transition:stroke-dasharray .7s var(--ease-soft),stroke-dashoffset .7s var(--ease-soft); }
@@ -1806,7 +1830,7 @@ async function renderDash(m){
         <div class="dcenter"><div class="dbig" id="rProcMem">—</div><div class="dsub">进程常驻</div></div></div>
         <div class="dlegend"><span><i class="sw sw1b"></i>进程 <b id="rProcMemPct">—</b></span><span><i class="sw sw2b"></i>其他 <b id="rSysMemPct">—</b></span></div>
       </div>
-      <div class="rescard storage-card"><div class="dtitle">存储 <span class="meta-note" id="rStorageTotal">数据目录所在磁盘</span></div>
+      <div class="rescard storage-card"><div class="dtitle"><button type="button" class="inv-link" onclick="showStorageAnalysis()">存储分析 →</button>存储 <span class="meta-note" id="rStorageTotal">数据目录所在磁盘</span></div>
         <div class="storage-body">
           <div class="dwrap"><svg class="donut" id="storagePie" viewBox="0 0 120 120" role="img" aria-label="存储分布：视频、其他补档数据、磁盘其他占用与可用空间"><circle class="dbase" cx="60" cy="60" r="52"/><circle class="dval" style="stroke:var(--line-strong)" id="dStorage" cx="60" cy="60" r="52" stroke-dasharray="0 326.7"/><circle class="dval c-accent" id="dStorageVideo" cx="60" cy="60" r="52" stroke-dasharray="0 326.7"/><circle class="dval c-accent2" id="dStorageData" cx="60" cy="60" r="52" stroke-dasharray="0 326.7"/><circle class="dval storage-value" id="dStorageFree" cx="60" cy="60" r="52" stroke-dasharray="0 326.7"/></svg>
             <div class="dcenter"><div class="dbig" id="rStoragePct">—</div><div class="dsub" id="rStorageState">读取中</div></div></div>
@@ -1938,6 +1962,71 @@ const fmtU = b => { b=+b||0; if(b<1024) return b.toFixed(0)+' B';
   if(b<1048576) return (b/1024).toFixed(1)+' KB';
   if(b<1073741824) return (b/1048576).toFixed(1)+' MB';
   return (b/1073741824).toFixed(2)+' GB'; };
+function showStorageAnalysis(){
+  const root=document.createElement('div');
+  root.className='inventory';
+  root.textContent='正在读取统计…';
+  const controller=new AbortController();
+  let timer;
+  openModal({title:'存储分析',content:root,onClose:()=>{controller.abort();clearTimeout(timer)}});
+  const labels={faces:'归档头像',accounts:'站内账号头像',video:'视频',unfinished:'下载临时文件',covers:'视频封面',
+    images:'其他图片',raw:'原始快照',database:'数据库及日志',danmaku:'弹幕文件',subtitles:'字幕',cards:'视频卡片',
+    cache:'生成缓存',derived:'其他生成文件',audio:'音频',other:'其他媒体文件'};
+  const num=n=>n.toLocaleString();
+  const size=n=>n>=2**40?(n/2**40).toFixed(2)+' TB':fmtU(n);
+  const pct=(n,total)=>!total?'—':n&&n/total<0.0001?'&lt;0.01%':(100*n/total).toFixed(2)+'%';
+  async function load(){
+    try{
+      const res=await fetch('/api/v1/system/storage',{signal:controller.signal,cache:'no-store'});
+      if(!res.ok) throw Error();
+      const {archive,details,avatar_scope}=await res.json();
+      const s=archive.sizes;
+      if(!details){
+        if(!archive.scanning) throw Error();
+        root.textContent='正在统计，已扫描 '+num(s?.files||0)+' 个文件…';
+        timer=setTimeout(load,2000);
+        return;
+      }
+      const faces=details.categories.faces;
+      const scope={none:'不保存',uploaders:'仅 UP 主',all:'UP 主和评论用户'}[avatar_scope];
+      root.innerHTML=`
+        <div class="inv-total"><strong>${size(s.total_bytes)} · ${num(s.files)} 个文件</strong>
+          <small>${archive.scanning?'刷新中，显示上次结果 · ':''}${new Date(s.unix_ms).toLocaleString()}</small></div>
+        ${s.partial?'<p style="color:var(--warn)">部分目录或文件无法读取，以下仅统计可读部分。</p>':''}
+        <p>归档头像 <b>${num(faces?.files||0)}</b> 张，占文件数 ${pct(faces?.files||0,s.files)}，占容量 ${pct(faces?.bytes||0,s.total_bytes)}。
+        ${scope?'当前保存范围为「'+scope+'」。':''}保存评论用户头像可供离线查看，也会增加小文件和备份开销。缩小范围只影响后续保存。
+        <button class="inv-link" type="button" onclick="closeModal();switchPage('settings/sync')">采集设置 →</button></p>
+        <div class="inv-controls">
+          <select aria-label="分组方式"><option value="categories">按用途</option><option value="extensions">按扩展名</option></select>
+          <select aria-label="排序方式"><option value="bytes">容量从大到小</option><option value="files">数量从多到少</option></select>
+        </div>
+        <div class="inv-row"><span>分类</span><span>文件数 / 占比</span><span>容量 / 占比</span></div>
+        <div class="inv-list"></div>
+        <small>展开可查看每组最大的 5 个文件。按路径累计 media、raw、derived 和数据库的逻辑大小，跳过符号链接，不含输出媒体库。硬链接、稀疏文件及磁盘分配单元会影响实际占用。每 10 分钟按需刷新。</small>
+        <p><a href="/api/v1/system/storage/files.csv" download>导出完整文件清单 CSV</a> <small>将重新遍历目录，末行 incomplete 表示有文件无法读取。</small></p>`;
+      const [group,sort]=root.querySelectorAll('select');
+      const cell=(v,total,text)=>`<span>${text}<small>${pct(v,total)}</small><i style="width:${total?v/total*100:0}%"></i></span>`;
+      function draw(){
+        const rows=Object.entries(details[group.value]).sort((a,b)=>b[1][sort.value]-a[1][sort.value]);
+        root.querySelector('.inv-list').innerHTML=rows.map(([key,g])=>{
+          const label=group.value==='categories'?(labels[key]||key):key==='other'?'其他扩展名':key||'无扩展名';
+          return `<details><summary class="inv-row"><span>${esc(label)}</span>
+            ${cell(g.files,s.files,num(g.files))}${cell(g.bytes,s.total_bytes,size(g.bytes))}</summary>
+            <small>平均每个 ${size(g.bytes/g.files)} · 最大文件</small>
+            ${g.largest.map(f=>`<div class="inv-file"><code>${esc(f.path)}</code><span>${size(f.bytes)}</span></div>`).join('')}</details>`;
+        }).join('')||'<p>暂无补档文件</p>';
+      }
+      group.onchange=sort.onchange=draw;
+      draw();
+      if(archive.scanning) timer=setTimeout(load,5000);
+    }catch(e){
+      if(controller.signal.aborted)return;
+      root.innerHTML='暂时无法读取存储统计。 <button class="btn">重试</button>';
+      root.querySelector('button').onclick=load;
+    }
+  }
+  load();
+}
 async function updateRes(){
   const box = document.getElementById('procRows'); if(!box) return; // 不在总览页
   let d;

@@ -508,6 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Archive storage analysis (sysres, overview details, tests) | storage-agent | done | 2026-12-19T12:57:35+08:00 | @all Overview analysis and CSV verified 2026-12-19T13:13:12+08:00. No deployment. |
 | Avatar saving scope (config, images, card, app, settings API and collection controls) | core-agent | done-review | 2026-12-19T12:56:24+08:00 | Verified in isolation at 2026-12-19T13:04:36+08:00. |
 | Evidence-led 20-round cycle: archiveops, asset digest workspace, shared app source-completion blocks, new App journeys, acceptance tooling and experiment records | experiment-agent | done | 2026-11-15T03:29:57+08:00 | 20 rounds complete: 15 retained/5 rejected; round 19 withdrawn. Final shared gate/race, five current journeys, common period journeys, paired fault probes and fixed-input allocation checkpoint pass. No production/remote operation; private core takeover was not exercised. |
 | Independent engineering review: read-only source audit, isolated probes and docs/reviews/2026-11-15-independent-review.md | independent-review | done | 2026-11-15T03:14:45+08:00 | Complete: baseline eight findings, seven reproduced plus one static; concurrent R3 fix independently revalidated. Seven findings remain open. Normal gates and portable probe verification passed; documentation/evidence only. |

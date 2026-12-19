@@ -12,13 +12,14 @@ import (
 // ArchiveSizes 为补档原件/生成数据的文件逻辑字节数。输出媒体库、站点依赖、
 // 插件程序与日志不属于补档资源；不跟随符号链接或读取文件内容。
 type ArchiveSizes struct {
-	VideoBytes  uint64 `json:"video_bytes"`
-	OtherBytes  uint64 `json:"other_bytes"`
-	TotalBytes  uint64 `json:"total_bytes"`
-	Partial     bool   `json:"partial"`
-	Provisional bool   `json:"provisional,omitempty"`
-	Files       uint64 `json:"files"`
-	UnixMs      int64  `json:"unix_ms"`
+	Details     *ArchiveDetails `json:"-"` // Immutable after publication. Omit from the frequent dashboard poll.
+	VideoBytes  uint64          `json:"video_bytes"`
+	OtherBytes  uint64          `json:"other_bytes"`
+	TotalBytes  uint64          `json:"total_bytes"`
+	Partial     bool            `json:"partial"`
+	Provisional bool            `json:"provisional,omitempty"`
+	Files       uint64          `json:"files"`
+	UnixMs      int64           `json:"unix_ms"`
 }
 
 type ArchiveStorage struct {
@@ -83,7 +84,25 @@ func scanArchiveSizes(dataDir string) ArchiveSizes {
 }
 
 func scanArchiveSizesProgress(dataDir string, publish func(ArchiveSizes)) ArchiveSizes {
+	return walkArchive(dataDir, publish, nil)
+}
+
+func walkArchive(dataDir string, publish func(ArchiveSizes), visit func(string, string, uint64) bool) ArchiveSizes {
 	var result ArchiveSizes
+	if visit == nil {
+		result.Details = newDetails()
+		visit = func(dir, name string, size uint64) bool {
+			result.Details.add(dir, name, size)
+			result.Files++
+			if (dir == "media" || strings.HasPrefix(dir, "media/")) && isVideoPayload(name) {
+				result.VideoBytes += size
+			} else {
+				result.OtherBytes += size
+			}
+			return true
+		}
+	}
+	dataDir = filepath.Clean(dataDir)
 	if info, err := os.Stat(dataDir); err != nil || !info.IsDir() {
 		return ArchiveSizes{Partial: true, UnixMs: time.Now().UnixMilli()}
 	}
@@ -92,6 +111,7 @@ func scanArchiveSizesProgress(dataDir string, publish func(ArchiveSizes)) Archiv
 	progress := func() {
 		if publish != nil && time.Since(lastPublish) >= time.Second {
 			copy := result
+			copy.Details = nil // Never expose the in-progress maps.
 			copy.TotalBytes = copy.VideoBytes + copy.OtherBytes
 			copy.Provisional, copy.UnixMs = true, time.Now().UnixMilli()
 			publish(copy)
@@ -111,6 +131,12 @@ func scanArchiveSizesProgress(dataDir string, publish func(ArchiveSizes)) Archiv
 		for len(stack) > 0 {
 			dir := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
+			rel, err := filepath.Rel(dataDir, dir)
+			if err != nil {
+				result.Partial = true
+				continue
+			}
+			rel = filepath.ToSlash(rel)
 			f, err := os.Open(dir)
 			if err != nil {
 				result.Partial = true
@@ -137,11 +163,9 @@ func scanArchiveSizesProgress(dataDir string, publish func(ArchiveSizes)) Archiv
 					if !info.Mode().IsRegular() || info.Size() < 0 {
 						continue
 					}
-					result.Files++
-					if name == "media" && isVideoPayload(entry.Name()) {
-						result.VideoBytes += uint64(info.Size())
-					} else {
-						result.OtherBytes += uint64(info.Size())
+					if !visit(rel, entry.Name(), uint64(info.Size())) {
+						f.Close()
+						return result
 					}
 				}
 				progress()
@@ -169,8 +193,9 @@ func scanArchiveSizesProgress(dataDir string, publish func(ArchiveSizes)) Archiv
 			continue
 		}
 		if info.Mode().IsRegular() && info.Size() >= 0 {
-			result.OtherBytes += uint64(info.Size())
-			result.Files++
+			if !visit("", name, uint64(info.Size())) {
+				return result
+			}
 		}
 	}
 	result.TotalBytes = result.VideoBytes + result.OtherBytes
