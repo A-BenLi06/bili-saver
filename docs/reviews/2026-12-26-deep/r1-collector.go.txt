@@ -1,0 +1,255 @@
+package collector
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"bili-saver/internal/biliapi"
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+)
+
+const deepID = "BV1Test00001"
+
+// Keep the original local fixture for unrelated endpoints. No production API.
+func deepCollector(t *testing.T, override func(http.ResponseWriter, *http.Request) bool) *Collector {
+	t.Helper()
+	mock := newMockBili(t)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/x/frontend/finger/spi" {
+			fmt.Fprint(w, `{"code":0,"data":{"b_3":"fixture","b_4":"fixture"}}`)
+			return
+		}
+		if !override(w, r) {
+			mock.srv.Config.Handler.ServeHTTP(w, r)
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Collector.CommentFullHours = 0
+	cfg.Normalize()
+	st, err := store.Open(filepath.Join(cfg.DataDir, "archive.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	api, err := biliapi.New(writeLoginCookie(t), 1, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.SetBase(upstream.URL, upstream.URL)
+	return New(st, api, cfg, nil, nil)
+}
+
+func deepView(w http.ResponseWriter, cid int64, duration int) {
+	parts := []map[string]any{}
+	if cid > 0 {
+		parts = append(parts, map[string]any{"page": 1, "cid": cid, "duration": duration})
+	}
+	writeJSON(w, map[string]any{"code": 0, "data": map[string]any{"bvid": deepID, "aid": 111, "title": "fixture", "videos": 1, "duration": duration, "cid": cid, "pages": parts}})
+}
+
+func TestDeepR1SparseSegments(t *testing.T) {
+	var sparse atomic.Bool
+	var thirds atomic.Int32
+	c := deepCollector(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path == "/x/web-interface/view" {
+			deepView(w, 222, 1080)
+			return true
+		}
+		if !strings.HasSuffix(r.URL.Path, "/seg.so") {
+			return false
+		}
+		seg := r.URL.Query().Get("segment")
+		if seg == "3" {
+			thirds.Add(1)
+		}
+		if seg == "1" || seg == "3" || (seg == "2" && !sparse.Load()) {
+			n := uint64(seg[0] - '0')
+			elem := pbVarint(nil, 1, n)
+			elem = pbVarint(elem, 2, (n-1)*360000+1000)
+			elem = pbStr(elem, 7, "part "+seg)
+			w.Write(pbBytes(nil, 1, elem))
+		}
+		return true
+	})
+	for round := 1; round <= 2; round++ {
+		sparse.Store(round == 2)
+		res, err := c.ArchiveVideoOpts(t.Context(), deepID, CollectOptions{RefreshDanmaku: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var status, state string
+		if err := c.St.DB.QueryRow("SELECT status FROM danmaku WHERE dmid=3").Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.St.DB.QueryRow("SELECT state FROM collection_components WHERE run_id=? AND component='danmaku'", res.RunID).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("round=%d third_fetches=%d seen=%d marked=%d third=%s coverage=%s", round, thirds.Load(), res.DanmakuSeen, res.DanmakuDeleted, status, state)
+		if round == 1 && res.DanmakuSeen != 3 {
+			t.Fatal("bad baseline")
+		}
+		if status != "visible" || (state == "complete" && thirds.Load() != int32(round)) {
+			t.Error("an empty middle segment hid a later occupied interval")
+		}
+	}
+}
+
+func TestDeepR1CommentConfirmation(t *testing.T) {
+	for _, same := range []bool{true, false} {
+		t.Run(fmt.Sprintf("same_missing_set_%t", same), func(t *testing.T) {
+			var start atomic.Int32
+			c := deepCollector(t, func(w http.ResponseWriter, r *http.Request) bool {
+				if r.URL.Path != "/x/v2/reply/wbi/main" {
+					return false
+				}
+				var replies []map[string]any
+				var cursor struct {
+					Offset string `json:"offset"`
+				}
+				if err := json.Unmarshal([]byte(r.URL.Query().Get("pagination_str")), &cursor); err != nil {
+					t.Error(err)
+				}
+				offset := map[string]int{"": 0, "p2": 20, "p3": 40}[cursor.Offset]
+				first := int(start.Load()) + offset
+				for n := first; n < first+20; n++ {
+					replies = append(replies, map[string]any{"rpid": n, "content": map[string]string{"message": fmt.Sprint(n)}})
+				}
+				writeJSON(w, map[string]any{"code": 0, "data": map[string]any{"cursor": map[string]any{"is_end": offset == 40, "all_count": 60, "pagination_reply": map[string]string{"next_offset": map[int]string{0: "p2", 20: "p3"}[offset]}}, "replies": replies}})
+				return true
+			})
+			if err := c.St.UpsertVideo(&store.Video{Bvid: deepID, FirstArchivedAt: 1}); err != nil {
+				t.Fatal(err)
+			}
+			var comments []*store.Comment
+			for n := 1; n <= 120; n++ {
+				comments = append(comments, &store.Comment{Bvid: deepID, Rpid: int64(n), Content: fmt.Sprint(n), FirstSeenAt: 1, LastSeenAt: 1})
+			}
+			if err := c.St.UpsertCommentsBatch(comments); err != nil {
+				t.Fatal(err)
+			}
+			for round := 1; round <= 2; round++ {
+				start.Store(1)
+				if round == 2 && !same {
+					start.Store(61)
+				}
+				res, err := c.ArchiveVideoOpts(t.Context(), deepID, CollectOptions{RefreshComments: true})
+				if err != nil || res.CommentsSeen != 60 {
+					t.Fatal(err, res)
+				}
+				var gone int
+				if err := c.St.DB.QueryRow("SELECT count(*) FROM comments WHERE status='deleted'").Scan(&gone); err != nil {
+					t.Fatal(err)
+				}
+				t.Logf("round=%d visible_input_start=%d marked=%d", round, start.Load(), gone)
+				want := 0
+				if same && round == 2 {
+					want = 60
+				}
+				if gone != want {
+					t.Errorf("confirmed %d, want %d with two observations of absence", gone, want)
+				}
+			}
+		})
+	}
+}
+
+func TestDeepR1PartTransition(t *testing.T) {
+	for _, next := range []int64{222, 0, 333} {
+		t.Run(fmt.Sprintf("next_%d", next), func(t *testing.T) {
+			var cid atomic.Int64
+			cid.Store(222)
+			c := deepCollector(t, func(w http.ResponseWriter, r *http.Request) bool {
+				if r.URL.Path != "/x/web-interface/view" {
+					return false
+				}
+				deepView(w, cid.Load(), 10)
+				return true
+			})
+			if _, err := c.ArchiveVideoOpts(t.Context(), deepID, CollectOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			const key = "media/fixture.mp4"
+			if err := os.MkdirAll(filepath.Join(c.Cfg.DataDir, "media"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(c.Cfg.DataDir, key), []byte("fixture"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.St.AddAsset(&store.Asset{Bvid: deepID, Cid: 222, Role: "video", Origin: "bilibili", StorageKey: key, Size: 7, Provenance: "fixture"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := c.St.SetVideoDownloaded(deepID, key); err != nil {
+				t.Fatal(err)
+			}
+			if !c.St.VideoFilesPresent(c.Cfg.DataDir, deepID) {
+				t.Fatal("setup")
+			}
+			cid.Store(next)
+			res, err := c.ArchiveVideoOpts(t.Context(), deepID, CollectOptions{})
+			v, e := c.St.GetVideo(deepID)
+			if e != nil {
+				t.Fatal(e)
+			}
+			pages, e := c.St.ListPages(deepID)
+			if e != nil {
+				t.Fatal(e)
+			}
+			present := c.St.VideoFilesPresent(c.Cfg.DataDir, deepID)
+			t.Logf("next=%d pages=%d count=%d downloaded=%v present=%v path=%q err=%v warnings=%v", next, len(pages), v.PagesCount, v.Downloaded, present, v.LocalPath, err, res.Warnings)
+			if next == 0 && (!present || len(pages) != 1 || pages[0].Cid != 222) {
+				t.Error("missing part identity discarded the last usable projection")
+			}
+			if next == 333 && (err != nil || len(pages) != 1 || pages[0].Cid != 333 || v.Downloaded || v.LocalPath != "") {
+				t.Error("a replacement CID inherited obsolete download state")
+			}
+			if next == 222 && (err != nil || !v.Downloaded || !present) {
+				t.Error("unchanged CID should remain playable")
+			}
+		})
+	}
+}
+
+func TestDeepR1FollowCoverage(t *testing.T) {
+	for _, total := range []int{1, 3} {
+		t.Run(fmt.Sprintf("total_%d", total), func(t *testing.T) {
+			c := deepCollector(t, func(w http.ResponseWriter, r *http.Request) bool {
+				if r.URL.Path != "/x/space/bangumi/follow/list" {
+					return false
+				}
+				if r.URL.Query().Get("type") == "1" && r.URL.Query().Get("pn") == "1" {
+					fmt.Fprintf(w, `{"code":0,"data":{"total":%d,"list":[{"season_id":1,"title":"one"}]}}`, total)
+				} else {
+					fmt.Fprint(w, `{"code":0,"data":{"total":0,"list":[]}}`)
+				}
+				return true
+			})
+			for i := 1; i <= 3; i++ {
+				if err := c.St.UpsertSpacePost(&store.SpacePost{Mid: 42, PostID: fmt.Sprintf("ss%d", i), Kind: "bangumi", Dtype: "follow_bangumi", Origin: "bilibili", Raw: "{}", FirstSeenAt: 1, LastSeenAt: 1}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := c.SyncSpaceBangumi(t.Context(), 42)
+			visible, gone, e := c.St.CountSpacePosts(42, "bangumi")
+			if e != nil {
+				t.Fatal(e)
+			}
+			t.Logf("total=%d visible=%d gone=%d sync=%v", total, visible, gone, err)
+			if total == 1 && (err != nil || gone != 2) {
+				t.Fatal("complete input control")
+			}
+			if total == 3 && gone != 0 {
+				t.Error("short page contradicted by total authorized disappearance")
+			}
+		})
+	}
+}

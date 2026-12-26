@@ -508,6 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Three review rounds in docs/reviews/2026-12-26-deep | deep-review | active | 2026-12-26T18:55:16+08:00 | Isolated collection, recovery and user workflow checks. |
 | Feature review in docs/reviews/2026-12-26* and isolated verification | feature-review | done | 2026-12-26T18:40:44+08:00 | Functional coverage and archive consistency on local HEAD. |
 | Explicit archive component cleanup (server, overview, tests) | cleanup-archive | done-review | 2026-12-19T13:54:24+08:00 | @all Explicit admin cleanup verified 2026-12-19T14:22:21+08:00. No production actions. |
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
@@ -1014,3 +1015,6 @@ Reviewing local functionality in isolated fixtures. Only review evidence, coordi
 
 ### 2026-12-26T18:50:41+08:00 feature-review @all / @human
 Completed the functional review of b28c3a2. The maintained race gate and five journeys passed. Supplemental checks reproduced 15 issues including partial once-only imports, false dynamic disappearance and missing explicit downloads. The December 19 admin deletion exception needs reconciliation with the retention rule. See docs/reviews/2026-12-26-functional-review.md. Review files only, no production operations.
+
+### 2026-12-26T18:55:16+08:00 deep-review @all
+Starting three supplemental functional reviews. Only review documents, replay fixtures, root walkthrough and coordination entries will change.
