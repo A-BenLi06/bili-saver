@@ -136,6 +136,8 @@ deploy/     Dockerfile(含 ffmpeg) / Dockerfile.teriteri(前端+nginx) / compose
 
 **Current migration history (v16–v22)**: v16 per-CID observations/reconciliation → v17 content assets/current page projections/local visibility → v18 transactional runtime settings → v19 durable event outbox → v20 owned library projections/source provenance → v21 collection run evidence → v22 job claim generations. `SchemaVersion` in `internal/store/migrations.go` is the enforced version; startup rejects future versions and checksum drift before repair, and commits legacy repair plus all ordered migrations in one transaction. See the detailed migration sections below. Baseline `schema.sql` remains idempotent for new stores. Verification and remaining boundaries are recorded in [the critical-review follow-up](docs/reviews/2026-11-13-critical-review.md).
 
+**Comment reconciliation (2026-12-26)** adds nullable videos.comment_missing_hash through the idempotent baseline. An old pending counter alone cannot confirm a new disappearance.
+
 **迁移历史**：v1 基线 → v2 同步策略列 → v3 消失防御列 → v4 media_libraries → v5 videos.source_id → v6 B站用户等级（comments.member_level / videos.owner_level）→ v7 新视频触发器（sources.auto_download 三态 + video_tracks 跟踪列表）→ v8 自适应补档冷却（videos.pubdate 索引，基线 IF NOT EXISTS 自升级）→ v9 分区与横竖屏（videos.tid/tname/orientation；tname 空时由 bilicats 分区表按 tid 兜底，路由匹配候选名=落库名+现名+一级名） → v10 UP主扩展归档（space_posts 表 + sources.space_scope 范围勾选）。
 
 **2026-10-02 性能索引补建**：基线新增 idx_danmaku_bvid_status(bvid,status)，为控制台/卡片的按视频弹幕计数提供覆盖索引；启动 migrate() 重跑 schema.sql 时 IF NOT EXISTS 自动补齐老库，不改变列或 priority 迁移。

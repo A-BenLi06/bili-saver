@@ -251,6 +251,7 @@ func (s *schemaMigrator) legacy() error {
 	// v3 增量：消失检测防御——异常大批消失需连续两轮确认。
 	type col3 struct{ table, name, ddl string }
 	v3 := []col3{
+		{"videos", "comment_missing_hash", "BLOB"},
 		{"videos", "comments_anomaly", "INTEGER NOT NULL DEFAULT 0"},
 		{"videos", "danmaku_anomaly", "INTEGER NOT NULL DEFAULT 0"},
 	}

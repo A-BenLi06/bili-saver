@@ -380,3 +380,7 @@ Regression passed for collector including UnfinishedDynamicFeed.
 ## 2026-12-26T20:50:17+08:00 - D03 Require consistent follow totals and distinct season coverage before reconciliation
 
 Regression passed for collector including FollowCoverage.
+
+## 2026-12-26T20:50:42+08:00 - D02 Confirm anomalous comment gaps only when ordered missing IDs match
+
+Regression passed for collector store including CommentConfirmation|CommentScan|Guarded.

@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS sources (
 );
 
 CREATE TABLE IF NOT EXISTS videos (
+  comment_missing_hash BLOB,
   bvid TEXT PRIMARY KEY,
   aid INTEGER NOT NULL DEFAULT 0,
   title TEXT NOT NULL DEFAULT '',

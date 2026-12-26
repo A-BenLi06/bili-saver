@@ -1,6 +1,7 @@
 package store
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"strings"
 )
@@ -113,14 +114,20 @@ func markMissingCommentsGuarded(db commentReconciler, bvid string, beforeTs int6
 	total := pending + int64(seenThisRound)
 	anomalous := pending > 50 && total > 0 && float64(pending)/float64(total) > 0.3
 	var prevAnomaly int64
+	var prior []byte
+	var ids string
 	if anomalous {
-		if err := db.QueryRow(`SELECT comments_anomaly FROM videos WHERE bvid=?`, bvid).Scan(&prevAnomaly); err != nil {
+		if err := db.QueryRow(`SELECT comments_anomaly,comment_missing_hash FROM videos WHERE bvid=?`, bvid).Scan(&prevAnomaly, &prior); err != nil {
+			return 0, false, err
+		}
+		if err := db.QueryRow(`SELECT group_concat(rpid,',' ORDER BY rpid) FROM comments WHERE bvid=? AND status='visible' AND last_seen_at<?`, bvid, beforeTs).Scan(&ids); err != nil {
 			return 0, false, err
 		}
 	}
-	if anomalous && prevAnomaly < 1 {
+	digest := sha256.Sum256([]byte(ids))
+	if anomalous && (prevAnomaly < 1 || string(prior) != string(digest[:])) {
 		// 首次异常：不标删，等待下一轮确认
-		_, err := db.Exec(`UPDATE videos SET comments_anomaly=comments_anomaly+1 WHERE bvid=?`, bvid)
+		_, err := db.Exec(`UPDATE videos SET comments_anomaly=1,comment_missing_hash=? WHERE bvid=?`, digest[:], bvid)
 		return 0, true, err
 	}
 	// 正常（或已连续两轮异常，确认标删）
@@ -136,7 +143,7 @@ func markMissingCommentsGuarded(db commentReconciler, bvid string, beforeTs int6
 			return 0, false, err
 		}
 	}
-	_, err = db.Exec(`UPDATE videos SET comments_anomaly=0 WHERE bvid=? AND comments_anomaly<>0`, bvid)
+	_, err = db.Exec(`UPDATE videos SET comments_anomaly=0,comment_missing_hash=NULL WHERE bvid=? AND comments_anomaly<>0`, bvid)
 	return n, false, err
 }
 
