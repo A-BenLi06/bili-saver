@@ -50,7 +50,7 @@ type Client struct {
 	wbiSub   string
 	wbiUntil time.Time
 
-	buvidOnce sync.Once
+	buvidMu sync.Mutex
 
 	// cookieHosts 是 SaveCookies 的导出范围（测试可覆盖）
 	cookieHosts []string
@@ -225,14 +225,18 @@ func (c *Client) getJSON(ctx context.Context, endpoint string, params url.Values
 // EnsureBuvid 确保已注入 buvid3/buvid4（首次调用时获取，之后幂等）。
 // 空间/播放等接口缺少 buvid 时常被 412 风控。
 func (c *Client) EnsureBuvid(ctx context.Context) error {
-	var err error
-	c.buvidOnce.Do(func() {
-		if c.HasCookie("buvid3") {
-			return
-		}
-		err = c.FetchBuvid(ctx)
-	})
-	return err
+	c.buvidMu.Lock()
+	defer c.buvidMu.Unlock()
+	if c.HasCookie("buvid3") {
+		return nil
+	}
+	if err := c.FetchBuvid(ctx); err != nil {
+		return err
+	}
+	if !c.HasCookie("buvid3") {
+		return fmt.Errorf("设备标识初始化失败，请稍后重试")
+	}
+	return nil
 }
 
 // getJSONLenient 请求 JSON 接口但容忍业务 code 错误（如未登录的 nav），

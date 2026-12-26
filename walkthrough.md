@@ -461,6 +461,10 @@ Regression passed for server including DeleteDefaultLibraryRevision.
 
 Regression passed for media server including ScopedRebuild.
 
+## 2026-12-26T20:54:11+08:00 - F8 Serialize device initialization and retry until the required cookie exists
+
+Regression passed for biliapi including Buvid.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
