@@ -412,3 +412,7 @@ Regression passed for cli including CLISource.
 ## 2026-12-26T20:51:41+08:00 - D06 Use atomic scan completion for scheduled sources including verified empty lists
 
 Regression passed for app including OnceRetry|EmptySource|VisibleFailure.
+
+## 2026-12-26T20:51:45+08:00 - F4 Skip the uploads endpoint when a space subscription excludes videos
+
+Regression passed for app including DynamicScope.

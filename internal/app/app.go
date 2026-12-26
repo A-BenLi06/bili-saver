@@ -670,6 +670,9 @@ func (a *App) jobFetchLevels(ctx context.Context, j *store.Job, progress jobs.Pr
 
 // ExpandSource 用 resolver 展开源。
 func (a *App) ExpandSource(ctx context.Context, src *store.Source) (*resolver.Expanded, error) {
+	if src.Type == "space" && !collector.ParseSpaceScope(src.SpaceScope).Video {
+		return &resolver.Expanded{}, nil
+	}
 	in := &resolver.Input{Type: resolver.Type(src.Type), ExtID: src.ExtID}
 	if src.Extra != "" && src.Extra != "{}" {
 		extra := map[string]string{}
