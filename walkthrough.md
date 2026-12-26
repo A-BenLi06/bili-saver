@@ -364,3 +364,7 @@ The [three-round summary](docs/reviews/2026-12-26-deep/README.md) groups 21 new 
 ## 2026-12-26T20:48:34+08:00 - D07 Reject missing or empty video inputs before publishing a replacement library
 
 Regression passed for media including TestDeepR2LastGoodCopy.
+
+## 2026-12-26T20:49:49+08:00 - D08 Verify cached asset bytes before reporting a successful download
+
+Regression passed for downloader including AssetSelection/(unchanged|same-length-corruption).

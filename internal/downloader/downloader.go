@@ -300,7 +300,7 @@ func (d *Downloader) downloadPage(ctx context.Context, bvid string, v *store.Vid
 	service := assets.Service{Store: d.St, Root: d.Cfg.View().DataDir}
 	if d.St != nil {
 		if a, e := d.St.FindAsset(bvid, pg.Cid, "video", policy); e == nil {
-			if _, e = service.Resolve(a); e == nil {
+			if e = service.Verify(ctx, a); e == nil {
 				onPage(1)
 				return a.StorageKey, nil
 			}
