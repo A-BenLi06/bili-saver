@@ -469,6 +469,10 @@ Regression passed for biliapi including Buvid.
 
 Regression passed for store including EmbeddingProvenance.
 
+## 2026-12-26T20:54:55+08:00 - F9 Return failure for rejected CLI inputs and unsuccessful archive or download work
+
+Regression passed for cli including InvalidAddResult|CLIDelivery/add$.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

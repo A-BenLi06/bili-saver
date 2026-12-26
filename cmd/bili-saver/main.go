@@ -159,7 +159,10 @@ func run() {
 	case "serve":
 		runServe(cfg, a)
 	case "add":
-		runAdd(a, args[1:])
+		if err := runAdd(a, args[1:]); err != nil {
+			a.Close()
+			fatal(err)
+		}
 	case "sync":
 		runSync(a)
 	case "login":
@@ -226,7 +229,8 @@ func srcOf(in *resolver.Input) *store.Source {
 	}
 }
 
-func runAdd(a *app.App, inputs []string) {
+func runAdd(a *app.App, inputs []string) error {
+	failures := 0
 	if len(inputs) == 0 {
 		fatal(fmt.Errorf("用法: bili-saver add <输入...>"))
 	}
@@ -234,6 +238,7 @@ func runAdd(a *app.App, inputs []string) {
 	for _, raw := range inputs {
 		in, err := resolver.Normalize(ctx, raw)
 		if err != nil {
+			failures++
 			fmt.Println("跳过:", err)
 			continue
 		}
@@ -241,6 +246,7 @@ func runAdd(a *app.App, inputs []string) {
 		if in.Type == resolver.TypeVideo {
 			res, err := a.Col.ArchiveVideo(ctx, in.ExtID)
 			if err != nil {
+				failures++
 				fmt.Println("  归档失败:", err)
 				continue
 			}
@@ -251,6 +257,7 @@ func runAdd(a *app.App, inputs []string) {
 					fmt.Printf("\r  下载 %3d%% %-20s", int(f*100), detail)
 				})
 				if err != nil {
+					failures++
 					fmt.Println("\n  下载失败:", err)
 				} else {
 					fmt.Println("\n  下载完成")
@@ -264,6 +271,7 @@ func runAdd(a *app.App, inputs []string) {
 		}
 		exp, err := a.ExpandSource(ctx, srcOf(in))
 		if err != nil {
+			failures++
 			fmt.Println("  展开失败:", err)
 			continue
 		}
@@ -271,6 +279,7 @@ func runAdd(a *app.App, inputs []string) {
 		okCnt := 0
 		for i, bvid := range exp.Bvids {
 			if _, err := a.Col.ArchiveVideo(ctx, bvid); err != nil {
+				failures++
 				fmt.Printf("  [%d/%d] %s 失败: %v\n", i+1, len(exp.Bvids), bvid, err)
 				continue
 			}
@@ -284,6 +293,10 @@ func runAdd(a *app.App, inputs []string) {
 		fmt.Fprintln(os.Stderr, err)
 	}
 	a.Bus.Wait()
+	if failures > 0 {
+		return fmt.Errorf("%d 项输入或归档任务失败", failures)
+	}
+	return nil
 }
 
 func runSync(a *app.App) {
