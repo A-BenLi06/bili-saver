@@ -473,6 +473,10 @@ Regression passed for store including EmbeddingProvenance.
 
 Regression passed for cli including InvalidAddResult|CLIDelivery/add$.
 
+## 2026-12-26T20:56:30+08:00 - D21 Drain ready CLI deliveries across batches and report deferred work on both commands
+
+Regression passed for cli including CLIDelivery|CLISource.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

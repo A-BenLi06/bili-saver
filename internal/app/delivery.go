@@ -32,10 +32,13 @@ func (a *App) startDeliveries(ctx context.Context) {
 		}()
 	})
 }
+
+const DeliveryBatchSize = 32
+
 func (a *App) DrainDeliveries(ctx context.Context) error {
 	a.deliveryMu.Lock()
 	defer a.deliveryMu.Unlock()
-	rows, err := a.St.PendingDeliveries(store.Now(), 32)
+	rows, err := a.St.PendingDeliveries(store.Now(), DeliveryBatchSize)
 	if err != nil {
 		return err
 	}

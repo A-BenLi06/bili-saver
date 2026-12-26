@@ -289,17 +289,37 @@ func runAdd(a *app.App, inputs []string) error {
 		fmt.Println()
 	}
 	// 短生命周期进程：等异步插件派发完成再退出
-	if err := a.DrainDeliveries(context.Background()); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-	}
-	a.Bus.Wait()
+	finishDeliveries(a)
 	if failures > 0 {
 		return fmt.Errorf("%d 项输入或归档任务失败", failures)
 	}
 	return nil
 }
 
+// Bound work by the ready backlog at command completion. Deferred retries
+// stay durable for the service or the next invocation.
+func finishDeliveries(a *app.App) {
+	defer a.Bus.Wait()
+	var count int
+	if err := a.St.DB.QueryRow("SELECT count(*) FROM event_deliveries WHERE state='pending' AND next_at<=?", time.Now().Unix()).Scan(&count); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+	for left := count; left > 0; left -= app.DeliveryBatchSize {
+		if err := a.DrainDeliveries(context.Background()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return
+		}
+	}
+	if err := a.St.DB.QueryRow("SELECT count(*) FROM event_deliveries WHERE state='pending'").Scan(&count); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	} else if count > 0 {
+		fmt.Fprintf(os.Stderr, "%d deliveries pending retry\n", count)
+	}
+}
+
 func runSync(a *app.App) {
+	defer finishDeliveries(a)
 	ctx := context.Background()
 	srcs, err := a.St.ListSources()
 	if err != nil {
