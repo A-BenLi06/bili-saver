@@ -190,6 +190,9 @@ func (c *Collector) ArchiveVideoOpts(ctx context.Context, id string, opts Collec
 		v.LastSubsAt = prev.LastSubsAt
 		v.SourceID = prev.SourceID
 	}
+	if prev != nil && len(view.Pages) == 0 && view.CID == 0 {
+		return res, fmt.Errorf("video %s has no usable part identity, keeping previous metadata", view.Bvid)
+	}
 	v.LastStatsAt = syncStart
 	stats := view.StatStat
 	if err := c.St.SaveVideoObservation(v, &store.StatsSnapshot{Bvid: view.Bvid, Ts: now, View: stats.View, Danmaku: stats.Danmaku, Reply: stats.Reply, Favorite: stats.Favorite, Coin: stats.Coin, Share: stats.Share, Like: stats.Like}); err != nil {

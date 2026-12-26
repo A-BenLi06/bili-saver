@@ -384,3 +384,7 @@ Regression passed for collector including FollowCoverage.
 ## 2026-12-26T20:50:42+08:00 - D02 Confirm anomalous comment gaps only when ordered missing IDs match
 
 Regression passed for collector store including CommentConfirmation|CommentScan|Guarded.
+
+## 2026-12-26T20:50:46+08:00 - D04 Keep the prior metadata and current parts when a refresh lacks identity
+
+Regression passed for collector including PartTransition/next_(0|222).
