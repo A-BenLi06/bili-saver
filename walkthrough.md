@@ -445,6 +445,10 @@ Regression passed for media including AllParts|LastGoodCopy.
 
 Regression passed for app store including FileRecovery|PersonalDownloadRecovery|SharedFiles.
 
+## 2026-12-26T20:53:14+08:00 - D16 Wake only quota waiters when releasing a failed transfer reservation
+
+Regression passed for store including Backoff|DownloadQuota.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

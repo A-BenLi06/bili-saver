@@ -314,7 +314,7 @@ func (s *Store) FinishUserDownload(id int64, complete, charge bool, downloadErr 
 	}
 	if !complete {
 		// A released slot is immediately usable by another request from this user.
-		if _, err = tx.Exec(`UPDATE user_download_requests SET next_attempt_at=0 WHERE state='waiting' AND user_id=(SELECT user_id FROM user_download_requests WHERE id=?)`, id); err != nil {
+		if _, err = tx.Exec(`UPDATE user_download_requests SET next_attempt_at=0 WHERE state='waiting' AND error='' AND user_id=(SELECT user_id FROM user_download_requests WHERE id=?)`, id); err != nil {
 			return err
 		}
 	}
