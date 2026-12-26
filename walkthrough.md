@@ -449,6 +449,10 @@ Regression passed for app store including FileRecovery|PersonalDownloadRecovery|
 
 Regression passed for store including Backoff|DownloadQuota.
 
+## 2026-12-26T20:53:25+08:00 - D13 Retry failed personal requests through the quota scheduler and report direct file reuse
+
+Regression passed for app including DeepR3Retry|VisibleFailure.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

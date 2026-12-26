@@ -3650,7 +3650,7 @@ window.refreshJobsNow = async btn => {
   }
 };
 
-window.retryJob = async id => { try{ await api(`/jobs/${id}/retry`,{method:'POST'}); toast('任务 #'+id+' 已重新入队','ok'); renderJobs($('#main')); }catch(e){ toast('重试失败：'+e,'err'); } };
+window.retryJob = async id => { try{ const result=await api(`/jobs/${id}/retry`,{method:'POST'}); toast(result.state==='done'?'已复用现有视频':result.state==='waiting'?'下载请求等待调度':'任务 #'+id+' 已重新入队','ok'); renderJobs($('#main')); }catch(e){ toast('重试失败：'+e,'err'); } };
 window.syncNow = async () => { try{ const r=await api('/sync-now',{method:'POST'}); toast('已排队 '+r.queued+' 个源','ok'); renderJobs($('#main')); }catch(e){ toast('失败：'+e,'err'); } };
 window.clearJobFilter = () => { jobFilter=''; jobPage=1; renderJobs($('#main')); };
 

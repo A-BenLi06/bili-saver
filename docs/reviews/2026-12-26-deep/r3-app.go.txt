@@ -106,6 +106,16 @@ func TestDeepR3Retry(t *testing.T) {
 				t.Fatal(resp.Status)
 			}
 			r3Check(t, json.NewDecoder(resp.Body).Decode(&out))
+			if out.Job == 0 {
+				current, err := a.St.UserDownload(r.UserID, r3BV)
+				r3Check(t, err)
+				v, err := a.St.GetVideo(r3BV)
+				r3Check(t, err)
+				if current.State != "done" || !v.Downloaded || v.LocalPath == "" {
+					t.Fatal("inline retry did not recover", current, v)
+				}
+				return
+			}
 			if out.Job <= old {
 				t.Fatal(out)
 			}

@@ -1567,6 +1567,36 @@ func (s *Server) handleJobRetry(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, 404, err)
 		return
 	}
+	if j.Type == "user_download" {
+		var payload struct {
+			RequestID int64 `json:"request_id"`
+		}
+		if err := json.Unmarshal([]byte(j.PayloadJSON), &payload); err != nil {
+			errJSON(w, 400, err)
+			return
+		}
+		var uid int64
+		var bv string
+		if err := s.Deps.St.DB.QueryRow("SELECT user_id,bvid FROM user_download_requests WHERE id=? AND state='failed'", payload.RequestID).Scan(&uid, &bv); err != nil {
+			errJSON(w, 409, errStr("下载请求已更新或不再可重试"))
+			return
+		}
+		if _, err := s.Deps.St.RequestUserDownload(uid, bv, j.Priority, true); err != nil {
+			errJSON(w, 500, err)
+			return
+		}
+		if err := s.Deps.Mgr.PumpUserDownloads(s.Deps.Cfg.View().DataDir); err != nil {
+			errJSON(w, 500, err)
+			return
+		}
+		req, err := s.Deps.St.UserDownload(uid, bv)
+		if err != nil {
+			errJSON(w, 500, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"job": req.JobID, "state": req.State})
+		return
+	}
 	newID, err := s.Deps.Mgr.Submit(j.Type, json.RawMessage(j.PayloadJSON))
 	if err != nil {
 		errJSON(w, 500, err)
