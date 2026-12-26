@@ -1324,9 +1324,26 @@ func (s *Server) handleDeleteLibrary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
-func (s *Server) handleLibraryRebuild(w http.ResponseWriter, _ *http.Request) {
-	// 单库重建：临时禁用其他库不可行（共享状态），直接全量重建并返回
-	s.handleMediaRebuild(w, nil)
+func (s *Server) handleLibraryRebuild(w http.ResponseWriter, r *http.Request) {
+	if !s.Deps.Cfg.View().Media.Enabled {
+		errJSON(w, 400, errStr("媒体库桥未启用"))
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		errJSON(w, 400, errStr("无效媒体库"))
+		return
+	}
+	res, err := s.Deps.Med.RebuildLibrary(id)
+	if errors.Is(err, store.ErrNotFound) {
+		errJSON(w, 404, errStr("媒体库不存在或未启用"))
+		return
+	}
+	if err != nil {
+		errJSON(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, res)
 }
 
 func (s *Server) handleRelations(w http.ResponseWriter, r *http.Request) {

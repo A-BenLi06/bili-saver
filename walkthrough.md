@@ -457,6 +457,10 @@ Regression passed for app including DeepR3Retry|VisibleFailure.
 
 Regression passed for server including DeleteDefaultLibraryRevision.
 
+## 2026-12-26T20:54:07+08:00 - F7 Scope a requested rebuild to one enabled library while validating all roots
+
+Regression passed for media server including ScopedRebuild.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

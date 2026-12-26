@@ -117,7 +117,16 @@ func (b *Bridge) logger() *slog.Logger {
 	return slog.Default()
 }
 
-func (b *Bridge) rebuildAllLocked() (*Result, error) {
+func (b *Bridge) rebuildAllLocked() (*Result, error) { return b.rebuildLocked(0) }
+func (b *Bridge) RebuildLibrary(id int64) (*Result, error) {
+	b.rebuildMu.Lock()
+	defer b.rebuildMu.Unlock()
+	if id <= 0 {
+		return nil, store.ErrNotFound
+	}
+	return b.rebuildLocked(id)
+}
+func (b *Bridge) rebuildLocked(target int64) (*Result, error) {
 	res := &Result{}
 	libs, err := b.St.ListMediaLibraries()
 	if err != nil {
@@ -136,7 +145,22 @@ func (b *Bridge) rebuildAllLocked() (*Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("读取媒体库原始标签: %w", err)
 	}
+	if target != 0 {
+		found := false
+		for _, lib := range libs {
+			if lib.ID == target && lib.Enabled {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, store.ErrNotFound
+		}
+	}
 	for _, lib := range libs {
+		if target != 0 && lib.ID != target {
+			continue
+		}
 		if !lib.Enabled {
 			continue
 		}
