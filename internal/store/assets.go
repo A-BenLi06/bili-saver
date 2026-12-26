@@ -86,6 +86,23 @@ func (s *Store) ObservePages(bvid string, pages []*Page, epoch int64) error {
 	if _, err = tx.Exec(`INSERT INTO page_sets VALUES(?,?) ON CONFLICT(bvid) DO UPDATE SET epoch=excluded.epoch`, bvid, epoch); err != nil {
 		return err
 	}
+	// Invalidate the previous projection in the same transaction as a CID replacement.
+	var changed bool
+	for _, p := range pages {
+		var differs bool
+		if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM current_pages WHERE bvid=?) AND NOT EXISTS(SELECT 1 FROM current_pages WHERE bvid=? AND page=? AND cid=?)`, bvid, bvid, p.Page, p.Cid).Scan(&differs); err != nil {
+			return err
+		}
+		if differs {
+			changed = true
+			break
+		}
+	}
+	if changed {
+		if _, err = tx.Exec(`UPDATE videos SET downloaded=0,local_path='' WHERE bvid=?`, bvid); err != nil {
+			return err
+		}
+	}
 	if _, err = tx.Exec(`DELETE FROM current_pages WHERE bvid=?`, bvid); err != nil {
 		return err
 	}
