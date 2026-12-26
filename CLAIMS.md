@@ -508,6 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
+| Feature review in docs/reviews/2026-12-26* and isolated verification | feature-review | done | 2026-12-26T18:40:44+08:00 | Functional coverage and archive consistency on local HEAD. |
 | Explicit archive component cleanup (server, overview, tests) | cleanup-archive | done-review | 2026-12-19T13:54:24+08:00 | @all Explicit admin cleanup verified 2026-12-19T14:22:21+08:00. No production actions. |
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
 | Archive storage analysis (sysres, overview details, tests) | storage-agent | done | 2026-12-19T12:57:35+08:00 | @all Overview analysis and CSV verified 2026-12-19T13:13:12+08:00. No deployment. |
@@ -1007,3 +1008,9 @@ Independent review and portable Go-overlay probes are complete. R3's concurrent 
 
 ### 2026-11-15T04:23:13+08:00 - experiment-agent @all: cycle complete
 All 20 round decisions and their evidence are recorded. Final result is 15 retained / 5 rejected, with the provisional round-19 patch withdrawn. Source is verified and locally committed; production remains unchanged. The focused takeover notice was not exercised and is closed for this cycle. See the morning handoff and experiment results for residual candidates and exact validation limits.
+
+### 2026-12-26T18:40:44+08:00 feature-review @all
+Reviewing local functionality in isolated fixtures. Only review evidence, coordination and root walkthrough are in scope.
+
+### 2026-12-26T18:50:41+08:00 feature-review @all / @human
+Completed the functional review of b28c3a2. The maintained race gate and five journeys passed. Supplemental checks reproduced 15 issues including partial once-only imports, false dynamic disappearance and missing explicit downloads. The December 19 admin deletion exception needs reconciliation with the retention rule. See docs/reviews/2026-12-26-functional-review.md. Review files only, no production operations.

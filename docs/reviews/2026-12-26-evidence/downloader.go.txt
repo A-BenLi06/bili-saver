@@ -1,0 +1,83 @@
+package downloader
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"bili-saver/internal/biliapi"
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+)
+
+func TestFeatureReviewLocalDownload(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Normalize()
+	video := filepath.Join(cfg.DataDir, "test.mp4")
+	audio := filepath.Join(cfg.DataDir, "silent.m4a")
+	for source, out := range map[string]string{"testsrc2=size=160x90:rate=10": video, "anullsrc=r=44100:cl=stereo": audio} {
+		cmd := exec.CommandContext(t.Context(), cfg.FFmpegPath(), "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", source, "-t", "1", out)
+		if body, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(err, string(body))
+		}
+	}
+	var calls atomic.Int32
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/x/frontend/finger/spi":
+			fmt.Fprint(w, `{"code":0,"data":{"b_3":"fixture","b_4":"fixture"}}`)
+		case "/x/web-interface/nav":
+			fmt.Fprint(w, `{"code":0,"data":{"wbi_img":{"img_url":"https://fixture.invalid/7cd084941338484aae1ad9425b94feee.png","sub_url":"https://fixture.invalid/4932ca060261963d2e9c20273d95603c.png"}}}`)
+		case "/x/player/wbi/playurl":
+			calls.Add(1)
+			fmt.Fprintf(w, `{"code":0,"data":{"dash":{"video":[{"id":80,"codecid":7,"baseUrl":"http://%s/video"}],"audio":[{"id":30280,"baseUrl":"http://%s/audio"}]}}}`, r.Host, r.Host)
+		case "/video":
+			http.ServeFile(w, r, video)
+		case "/audio":
+			http.ServeFile(w, r, audio)
+		default:
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer remote.Close()
+	api, err := biliapi.New("", 1, "review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.SetBase(remote.URL, remote.URL)
+	st, err := store.Open(filepath.Join(cfg.DataDir, "archive.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	const id = "BV1xx411c7mD"
+	if err := st.UpsertVideo(&store.Video{Bvid: id, Aid: 1, FirstArchivedAt: 1, PagesCount: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertPage(&store.Page{Bvid: id, Cid: 42, Page: 1}); err != nil {
+		t.Fatal(err)
+	}
+	d := New(st, api, cfg, nil, nil)
+	for i := 0; i < 2; i++ {
+		if err := d.DownloadVideo(t.Context(), id, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := st.GetVideo(id)
+	if err != nil || !v.Downloaded || !st.VideoFilesPresent(cfg.DataDir, id) {
+		t.Fatal(err, v)
+	}
+	output, err := exec.CommandContext(t.Context(), "ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", filepath.Join(cfg.DataDir, v.LocalPath)).CombinedOutput()
+	streams := string(output)
+	t.Logf("play responses=%d streams=%q", calls.Load(), streams)
+	if err != nil || calls.Load() != 1 || !strings.Contains(streams, "video") || !strings.Contains(streams, "audio") {
+		t.Fatal("unexpected output", err)
+	}
+}

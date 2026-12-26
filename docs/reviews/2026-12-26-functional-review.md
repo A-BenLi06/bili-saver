@@ -1,0 +1,65 @@
+# Functional review of bili-saver
+
+Reviewed the local working tree at **b28c3a289472** on 2026-12-26 (UTC+08:00). This review covers the maintained application and bundled plugin examples. Local main and the cached origin/main reference had diverged. No merge, deployment, production archive operation or product edit was performed.
+
+**Decision.** The core archive, playback and recovery paths work with local fixtures. A successful source job is insufficient evidence of complete coverage. Before trusting unattended one-time imports, address F1–F3. For existing archives, retain a verified backup before manual cleanup. Treat the bundled AI features as partial integrations.
+
+## Findings in order of impact
+
+Each row describes a reproduced behavior. P1 means a core action can silently omit requested content or report a false disappearance. P2 covers consequential scope, consistency and integration problems. P3 covers an advertised interface gap. The final column defines a testable outcome for a fix.
+
+| ID | User-visible result and evidence | Suggested acceptance condition |
+| --- | --- | --- |
+| F1 · P1 | **A partial favorite list can stop monitoring.** Page one contained one video, page two was empty, both advertised more pages. One child was queued, the handler returned success, advanced last sync and set watch to false. The existing empty-first-page test misses this case. [Expansion](../../internal/resolver/resolver.go#L312) and [completion](../../internal/app/app.go#L503) | Track whether enumeration really ended. Preserve collected items, signal incomplete coverage and keep retry eligibility on contradictory pages or a page cap. Test empty, partial and verified last pages separately. |
+| F2 · P1 | **Incomplete UP feeds mark posts as disappeared.** An empty page with more results pending and a repeated cursor each left 1 of 3 posts visible and incorrectly flagged 2. This affected dynamic posts, without erasing their bodies. [Feed loop](../../internal/collector/space_dynamics.go#L110) | Only reconcile after a confirmed end. Keep the prior visibility of unobserved posts on empty intermediate pages, missing or stalled cursors, and page limits. Test genuine disappearance separately. |
+| F3 · P1 | **A requested one-time download can do nothing.** With fresh metadata and no MP4, authenticated add returned queued with download enabled. Running that source handler produced zero archive or download children and turned watch off. [Add](../../internal/server/admin.go#L338) and [existing video branch](../../internal/app/app.go#L432) | Evaluate explicit download intent and current file availability independently of metadata age. Verify every current part and persist required work before reporting completion. Retain quota and deduplication rules. |
+| F4 · P2 | **Dynamic-only monitoring still requires uploads.** With only dynamic selected, an anonymous local client failed the uploads login precondition before making a single feed call. [UI](../../internal/server/static/index.html#L2360), [expansion](../../internal/app/app.go#L363), [scope](../../internal/app/app.go#L464) | Apply scope before expansion. Test each choice, including none and combinations. Only request selected resources and report failures by component. |
+| F5 · P2 | **Removing an old part resets a valid download.** With two successive CIDs for P1, only the historical object matched a 30-day cutoff. The current file remained present and resolvable, but downloaded became false and local_path became empty. This affects lists, counts and filters. [Cleanup](../../internal/server/archive_cleanup.go#L468) | Recompute the projection from surviving current parts. Test historical-only removal, an alternate variant, and a missing current part. |
+| F6 · P2 | **Deleting the default library can let an old form overwrite its successor.** Revision stayed at 2, runtime retained movie, the database selected show, and the stale PATCH returned 200 and changed the successor to movie. [Delete](../../internal/store/ops_libraries.go#L181) | Advance the revision and refresh effective settings as one coordinated change. Reject the old form with 409. |
+| F7 · P2 | **A library-specific rebuild writes to every enabled library.** With two empty outputs, POST to the first library's rebuild route created one NFO in each. The handler ignores the ID. [Handler](../../internal/server/admin.go#L1327) | Resolve the requested ID and publish only its projection. Reject unknown IDs. Preserve a separate explicit rebuild-all action. |
+| F8 · P2 | **API initialization reports success after a transient failure.** A fixture failed once and would then recover. Two calls made one request, the second returned no error, and the expected client cookie was still absent. [Initialization](../../internal/biliapi/client.go#L227) | Cache success only. A later call should retry an unsuccessful initialization and report the actual outcome. |
+| F9 · P2 | **CLI success can mean zero accepted inputs.** The built executable reported an invalid input and exited 0. A scheduler cannot distinguish this from a completed batch. [CLI](../../cmd/bili-saver/main.go#L229) | Keep processing independent inputs, summarize outcomes, and return a nonzero status when all fail. Define mixed-batch behavior and test it. |
+| F10 · P2 | **Transcription cannot reliably locate a part.** The example skipped an indexed current object under media/objects. In a legacy two-part layout, P2 selected P1. The missing-subtitle event can also precede the download. [Lookup](../../plugins/whisper-subtitle/transcribe.py#L14), [event](../../internal/collector/collector.go#L379), [object path](../../internal/assets/assets.go#L105) | Resolve the exact BVID and CID after media is available. Retry pending work on download completion. Confirm a different transcript per part and keep outputs derived. |
+| F11 · P2 | **Automatic tags ignore video content.** Two different titles produced the identical placeholder prompt despite the download event carrying title and description. [Prompt](../../plugins/ai-tagger/tagger.py#L34) | Build the prompt from actual metadata and existing tags. Skip empty context explicitly. Verify two titles reach the model distinctly. |
+| F12 · P2 | **Description-only summaries are skipped.** With no subtitles and a nonempty description, the example emitted only a log. A CC fixture reached the model and produced a summary op. [Context](../../plugins/ai-summary/summarize.py#L30) | Use the description when subtitle text is unavailable. Define the handling of multiple parts and derived transcripts. |
+| F13 · P2 | **Embedding attribution can be wrong.** Two producers wrote one entity and model. The second vector replaced the first but the row still credited the first plugin. [Upsert](../../internal/store/ops_misc.go#L412) | Preserve producer-specific identities or atomically update provenance and timestamp on replacement. Test retries and two producers. |
+| F14 · P2 | **Similarity mixes incompatible models.** Two videos with equal-dimensional vectors from different models returned a perfect score of 1. The handler loads all models and checks only length. [Selection](../../internal/server/admin.go#L1368) | Select one compatible embedding space before ranking. Test equal dimensions across different models and multiple vectors per video. |
+| F15 · P3 | **The advertised text-to-vector search is unavailable.** The authenticated request to the example's documented GET /api/v1/search/vector?q=fixture returned 404. Similarity by BVID is available. [Manifest](../../plugins/ai-search/manifest.yaml#L3) | Align the example with shipped routes or implement text search with a matching query model and an end-to-end test. |
+
+## Coverage and design assessment
+
+| Area | Evidence and limits |
+| --- | --- |
+| Inputs, sources, scheduling and queues | Parsing, priority, retry, cancellation, backlog recovery and the enqueue-failure regression passed. F1–F4 concern work selection and acknowledgement. The CLI source path also deserves parity tests. [runSync](../../cmd/bili-saver/main.go#L289) currently advances the source timestamp even after individual archive errors, based on code inspection only. |
+| Original records, history and search | Local tests cover snapshots, stats, comments, reply resumption, login checks, degraded danmaku, subtitles, migrations and interrupted collection. A running service returned a deleted comment through search. Preserve the distinction between a partial observation and confirmed disappearance for dynamic feeds too. |
+| Accounts and personal downloads | Existing tests exercise ownership, quota reservations, shared files, recovery and account settings. Users and tiers returned structured responses in the service smoke. No real accounts were used. |
+| Downloads, playback, images and cards | Local upstream served separate video and silent audio. Two downloads produced a playable container with both stream types and one play URL request. The service returned the exact 23 requested bytes with HTTP 206, a successful TeriTeri video response and a PNG card. Avatar scope and image deduplication have automated tests. |
+| Libraries and configuration | Movie, show, collection, STRM, extras, subtitles, origin tags, settings persistence and restart have tests. F5–F7 concern changes after initial setup. No external media server was attached. |
+| Storage and recovery | CSV inventory included fixture media. Cleanup tests cover explicit confirmation, changed plans, cancellation and transaction rollback. CLI check, backup and restore succeeded with identical restored MP4 bytes. Deletion of indexed files follows database commit, so an I/O failure may leave unindexed files. |
+| Plugins and discovery | Registry, event delivery, retry and derived-write tests passed. Direct example checks used mocked model responses. Embedding input and CC summary worked. F10–F15 describe missing data paths and unreliable results. No live inference or speech recognition was used. |
+| Console and deployment | Served HTML, API responses, storage inspection and CLI operations were checked. No browser interaction or visual QA, real Bilibili login, live upstream, Docker, third-party frontend installation, hosted CI, native Linux/macOS or sustained load testing. No claim of complete endpoint or platform coverage. |
+
+**Retention needs one clear rule.** [AGENTS.md](../../AGENTS.md) prohibits physical removal of comments and danmaku. The [December 19 walkthrough](../../walkthrough.md) records an intentional administrator exception, and [the cleanup code](../../internal/server/archive_cleanup.go#L437) implements physical deletion after preview and confirmation. Automatic disappearance tracking retains records. Formalize the exception or remove the operation if absolute retention is required. This policy conflict is separate from the 15 findings.
+
+## Verification and replay
+
+PowerShell 7.7, Go 1.27.1, Python 3.14.5 and FFmpeg on Windows. The host reported build 26300. Windows 10 22H2 compatibility was not independently verified.
+
+- The maintained gate including race detection passed, with 21 Python tooling tests. A separate uncached Go JSON run counted 352 passing top-level tests, 3 skipped and 0 failed. The skips were TestRenderDemo, TestLiveSpaceDynamics and TestLiveSpaceBangumi. Four packages had no direct test files, including the main CLI.
+- All five [acceptance journeys](../../scripts/acceptance.json) passed. They cover source to queue to results, failure and retry, settings reload, backup and restore, and reopening the application.
+- The extra Go overlay ran 10 top-level cases. Eight failed their desired-behavior checks (F1–F6, F8, F13). Two passed, covering enqueue failure and local media download. Five selected cases come from the [prior review](evidence/2026-11-15). The running binary reproduced F7, F9, F14 and F15. The example suite passed two checks and failed four, grouped into F10–F12. These outcomes are separate from the maintained gate.
+
+Run from the repository root with Go, a race-capable C compiler, Python 3.10+ for the examples, ffmpeg and ffprobe on PATH. The last three commands deliberately return nonzero while the reported behaviors persist. Review individual failures, since a setup error can also return nonzero. The overlay adds test files only for that Go invocation. The service script starts its own loopback process in a temporary archive.
+
+```powershell
+$env:PATH = (Join-Path $env:USERPROFILE '.local/go/bin') + [IO.Path]::PathSeparator + $env:PATH
+$env:GOPROXY = 'https://goproxy.cn,direct'
+$work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+$evidence = 'docs/reviews/2026-12-26-evidence'
+python scripts/check.py --race
+python scripts/acceptance.py --output "$work/journeys"
+go build -mod=readonly -o "$work/bili-saver.exe" ./cmd/bili-saver
+pwsh -NoProfile -File "$evidence/replay.ps1"
+python -B -X utf8 "$evidence/examples.py"
+python -B -X utf8 "$evidence/smoke.py" "$work/bili-saver.exe"
+```

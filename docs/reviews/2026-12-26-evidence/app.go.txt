@@ -1,0 +1,133 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"bili-saver/internal/store"
+)
+
+func reviewSource(t *testing.T, a *App, src *store.Source) (*store.Source, error) {
+	t.Helper()
+	src.Watch, src.SyncMode, src.CreatedAt, src.Extra = true, "once", 1, "{}"
+	if _, err := a.St.UpsertSource(src); err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]any{"source_id": src.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := a.jobSyncSource(t.Context(), &store.Job{PayloadJSON: string(body)}, func(float64, string) {})
+	saved, err := a.St.GetSource(src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return saved, result
+}
+
+func TestFeatureReviewPartialOnce(t *testing.T) {
+	a := newTestApp(t)
+	var pages atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/x/v3/fav/resource/list" {
+			t.Errorf("unexpected %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		pages.Add(1)
+		items := "[]"
+		if r.URL.Query().Get("pn") == "1" {
+			items = `[{"bvid":"BV1xx411c7mD","type":2}]`
+		}
+		fmt.Fprintf(w, `{"code":0,"data":{"has_more":true,"medias":%s}}`, items)
+	}))
+	defer upstream.Close()
+	a.API.SetBase(upstream.URL, upstream.URL)
+	saved, err := reviewSource(t, a, &store.Source{Type: "favlist", ExtID: "123456"})
+	var n int
+	if e := a.St.DB.QueryRow("SELECT COUNT(*) FROM jobs WHERE type='archive'").Scan(&n); e != nil {
+		t.Fatal(e)
+	}
+	t.Logf("pages=%d children=%d watch=%v last_sync=%d result=%v", pages.Load(), n, saved.Watch, saved.LastSyncAt, err)
+	if pages.Load() == 0 || err == nil || !saved.Watch || saved.LastSyncAt != 0 {
+		t.Error("incomplete source must remain retryable without acknowledging completion")
+	}
+}
+
+func TestFeatureReviewDynamicScope(t *testing.T) {
+	a := newTestApp(t)
+	var feeds atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "finger/spi"):
+			fmt.Fprint(w, `{"code":0,"data":{"b_3":"fixture","b_4":"fixture"}}`)
+		case strings.Contains(r.URL.Path, "feed/space"):
+			feeds.Add(1)
+			fmt.Fprint(w, `{"code":0,"data":{"has_more":false,"items":[{"id_str":"42","type":"DYNAMIC_TYPE_WORD"}]}}`)
+		default:
+			t.Errorf("unexpected %s", r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+	a.API.SetBase(upstream.URL, upstream.URL)
+	saved, err := reviewSource(t, a, &store.Source{Type: "space", ExtID: "42", SpaceScope: "dynamic"})
+	n, _, e := a.St.CountSpacePosts(42, "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Logf("scope=%s feeds=%d posts=%d result=%v", saved.SpaceScope, feeds.Load(), n, err)
+	if err != nil || n != 1 || feeds.Load() != 1 {
+		t.Error("dynamic-only source must skip the uploads list and collect its feed")
+	}
+}
+
+func TestFeatureReviewExplicitDownload(t *testing.T) {
+	a := newTestApp(t)
+	id, _ := configureJourneyUpstream(t, a)
+	now := store.Now()
+	v := &store.Video{Bvid: id, Aid: 111, PagesCount: 1, FirstArchivedAt: 1, LastSyncAt: now,
+		LastStatsAt: now, LastCommentsAt: now, LastDanmakuAt: now, LastSubsAt: now}
+	if err := a.St.UpsertVideo(v); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.St.UpsertPage(&store.Page{Bvid: id, Cid: 101, Page: 1}); err != nil {
+		t.Fatal(err)
+	}
+	srv, client := journeyHTTP(t, a)
+	resp, err := client.Post(srv.URL+"/api/v1/add", "application/json", strings.NewReader(fmt.Sprintf(`{"input":%q,"sync_mode":"once","download":true,"confirm_hot":true}`, id)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var result struct {
+		Queued bool `json:"queued"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || !result.Queued {
+		t.Fatal(err, resp.StatusCode, result)
+	}
+	jobs, err := a.St.ListJobs(10, []string{"queued"})
+	if err != nil || len(jobs) != 1 || jobs[0].Type != "sync_source" {
+		t.Fatal(err, jobs)
+	}
+	if err := a.jobSyncSource(t.Context(), jobs[0], func(float64, string) {}); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := a.St.DB.QueryRow("SELECT count(*) FROM jobs WHERE type IN ('archive','download')").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := a.St.ListSources()
+	if err != nil || len(sources) != 1 {
+		t.Fatal(err, sources)
+	}
+	t.Logf("queued=%v payload=%s children=%d watch=%v present=%v", result.Queued, jobs[0].PayloadJSON, count, sources[0].Watch, a.St.VideoFilesPresent(a.Cfg.DataDir, id))
+	if count == 0 && !a.St.VideoFilesPresent(a.Cfg.DataDir, id) {
+		t.Error("explicit download was silently skipped while metadata was fresh")
+	}
+}

@@ -1,0 +1,73 @@
+package server
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+)
+
+func TestFeatureReviewHistoricalCleanup(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Defaults()
+	cfg.DataDir, cfg.Admin.Token = dir, "cleanup-fixture"
+	st, err := store.Open(filepath.Join(dir, "bili-saver.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	s := New(Deps{Cfg: cfg, St: st, ArchiveWrites: new(sync.RWMutex)})
+	defer s.StopCleanup()
+	call, wait, put := cleanupFixture(t, s, cfg, dir)
+	const id = "BV1xx411c7mD"
+	must := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	must(st.UpsertVideo(&store.Video{Bvid: id, FirstArchivedAt: 1, Status: "ok", PagesCount: 1}))
+	var paths []string
+	for i, body := range []string{"historical", "current"} {
+		cid := int64(41 + i)
+		page := &store.Page{Bvid: id, Page: 1, Cid: cid}
+		must(st.UpsertPage(page))
+		must(st.ObservePages(id, []*store.Page{page}, cid))
+		hash := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
+		key := fmt.Sprintf("media/objects/%s/%s/%s.mp4", hash[:2], hash[2:4], hash)
+		paths = append(paths, key)
+		put(key, body, i == 0)
+		stamp := store.Now()
+		if i == 0 {
+			stamp = 1
+		}
+		must(st.AddAsset(&store.Asset{Bvid: id, Cid: cid, Role: "video", Origin: "bilibili", SHA256: hash, StorageKey: key, Size: int64(len(body)), CreatedAt: stamp, VerifiedAt: stamp, Provenance: "fixture"}))
+	}
+	_, err = st.DB.Exec("UPDATE videos SET downloaded=1,local_path=? WHERE bvid=?", paths[1], id)
+	must(err)
+	if !st.VideoFilesPresent(dir, id) {
+		t.Fatal("fixture incomplete")
+	}
+	call(`{"action":"preview","groups":["video"],"days":30}`, 200)
+	j := wait("ready")
+	if j.Matched.Files != 1 || j.Matched.Rows != 1 {
+		t.Fatal(j)
+	}
+	call(fmt.Sprintf(`{"action":"delete","id":%q,"confirm_archive":true}`, j.ID), 200)
+	j = wait("done")
+	if _, e := os.Stat(filepath.Join(dir, paths[0])); !os.IsNotExist(e) {
+		t.Fatal("historical object was not removed")
+	}
+	v, err := st.GetVideo(id)
+	must(err)
+	present := st.VideoFilesPresent(dir, id)
+	t.Logf("removed=%d current_present=%v downloaded=%v local_path=%q", j.Removed.Files, present, v.Downloaded, v.LocalPath)
+	if !present || !v.Downloaded || v.LocalPath != paths[1] {
+		t.Error("removing only an obsolete CID must preserve the current download state")
+	}
+}
