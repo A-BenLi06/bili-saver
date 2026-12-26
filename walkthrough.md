@@ -477,6 +477,10 @@ Regression passed for cli including InvalidAddResult|CLIDelivery/add$.
 
 Regression passed for cli including CLIDelivery|CLISource.
 
+## 2026-12-26T20:56:52+08:00 - D18 Propagate model provider failures to the durable delivery retry mechanism
+
+Regression passed for app including DeepR3Providers.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

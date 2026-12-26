@@ -20,7 +20,7 @@ def embed(cfg: dict, text: str) -> list | None:
             return data["data"][0]["embedding"]
     except Exception as e:
         sys.stderr.write(f"embedding 失败: {e}\n")
-        return None
+        raise SystemExit(1) from e
 
 
 def main():

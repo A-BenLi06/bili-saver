@@ -24,7 +24,7 @@ def chat(cfg: dict, prompt: str) -> str | None:
             return data["choices"][0]["message"]["content"]
     except Exception as e:
         sys.stderr.write(f"LLM 调用失败: {e}\n")
-        return None
+        raise SystemExit(1) from e
 
 
 def collect_context(data_dir: str, bvid: str, max_chars: int) -> str:
