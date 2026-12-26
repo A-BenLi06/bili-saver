@@ -31,8 +31,13 @@ def main():
     bvid = (ev.get("payload") or {}).get("bvid")
     if not bvid:
         return
-    out = chat(cfg, "为一条视频生成 3-5 个补充标签，只输出逗号分隔的标签本身，不要其他文字。\n"
-                    "标题：随便（测试占位，实际事件只带 bvid）")
+    payload = ev["payload"]
+    title = payload.get("title") or ""
+    description = payload.get("description") or ""
+    if not (title.strip() or description.strip()):
+        return
+    out = chat(cfg, "为一条视频生成 3-5 个补充标签，只输出逗号分隔的标签。\n"
+                    f"标题：{title}\n简介：{description}")
     if not out:
         return
     tags = [t.strip() for t in out.replace("，", ",").split(",") if t.strip()][:5]

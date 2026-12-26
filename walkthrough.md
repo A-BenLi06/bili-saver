@@ -481,6 +481,10 @@ Regression passed for cli including CLIDelivery|CLISource.
 
 Regression passed for app including DeepR3Providers.
 
+## 2026-12-26T20:56:54+08:00 - F11 Build tag prompts from the actual video title and description
+
+Regression passed for plugin fixtures.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
