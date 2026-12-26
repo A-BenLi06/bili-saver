@@ -28,12 +28,11 @@ func TestContradictoryEmptySourceRetainsMonitoring(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(map[string]any{"source_id": src.ID})
-	// Resolver still cannot represent incomplete empty enumeration. Until that
-	// contract is repaired, retain monitoring rather than adding a permanent
-	// early-stop path. This does not assert last_sync_at is authoritative.
-	_ = a.jobSyncSource(t.Context(), &store.Job{PayloadJSON: string(body)}, func(float64, string) {})
+	if err := a.jobSyncSource(t.Context(), &store.Job{PayloadJSON: string(body)}, func(float64, string) {}); err == nil {
+		t.Fatal("expected incomplete pagination error")
+	}
 	saved, err := a.St.GetSource(src.ID)
-	if err != nil || !saved.Watch {
+	if err != nil || !saved.Watch || saved.LastSyncAt != 0 {
 		t.Fatal("contradictory upstream page disabled monitoring", saved, err)
 	}
 }

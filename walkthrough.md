@@ -388,3 +388,7 @@ Regression passed for collector store including CommentConfirmation|CommentScan|
 ## 2026-12-26T20:50:46+08:00 - D04 Keep the prior metadata and current parts when a refresh lacks identity
 
 Regression passed for collector including PartTransition/next_(0|222).
+
+## 2026-12-26T20:50:51+08:00 - F1 Reject incomplete favorites pagination before acknowledging a source
+
+Regression passed for app resolver including PartialOnce|ContradictoryEmpty|OnceRetry/empty.

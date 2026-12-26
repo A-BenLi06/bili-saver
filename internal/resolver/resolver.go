@@ -309,11 +309,14 @@ func expandFavList(ctx context.Context, api *biliapi.Client, in *Input) (*Expand
 				out.Bvids = append(out.Bvids, m.Bvid)
 			}
 		}
-		if !d.HasMore || len(d.Medias) == 0 {
-			break
+		if !d.HasMore {
+			return out, nil
+		}
+		if len(d.Medias) == 0 {
+			return nil, fmt.Errorf("收藏夹第 %d 页为空但仍有后续内容，请稍后重试", pn)
 		}
 	}
-	return out, nil
+	return nil, fmt.Errorf("收藏夹超过分页上限，未完整同步")
 }
 
 func expandSeason(ctx context.Context, api *biliapi.Client, in *Input) (*Expanded, error) {
