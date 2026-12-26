@@ -489,6 +489,10 @@ Regression passed for plugin fixtures.
 
 Regression passed for plugin fixtures.
 
+## 2026-12-26T20:56:59+08:00 - F10 Resolve transcription input by current CID and exact legacy part number
+
+Regression passed for plugin fixtures.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

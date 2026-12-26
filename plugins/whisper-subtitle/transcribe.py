@@ -4,6 +4,9 @@
 协议：stdin 收一行事件 JSON；stdout 每行一个 op JSON。只允许写 derived 层。
 """
 import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 import os
 import shutil
 import subprocess
@@ -12,16 +15,41 @@ import tempfile
 
 
 def find_video(data_dir: str, bvid: str, page) -> str | None:
-    root = os.path.join(data_dir, "media", bvid)
-    if not os.path.isdir(root):
+    if not bvid or not page:
         return None
-    candidates = []
-    for dirpath, _, files in os.walk(root):
-        for f in files:
-            if f.endswith((".mp4", ".m4s", ".mkv")) and not f.endswith(".part"):
-                candidates.append(os.path.join(dirpath, f))
-    candidates.sort()
-    return candidates[0] if candidates else None
+    root = Path(data_dir).resolve()
+    database = root / "bili-saver.db"
+    if database.is_file():
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+            current = db.execute("SELECT cid FROM current_pages WHERE bvid=? AND page=?",
+                                 (bvid, page)).fetchone()
+            if current:
+                cid = current[0]
+                row = db.execute("""
+                    SELECT storage_key FROM archive_assets
+                    WHERE bvid=? AND cid=? AND role='video'
+                    ORDER BY policy_hash=(SELECT a.policy_hash FROM archive_assets a
+                        JOIN videos v ON v.bvid=a.bvid AND v.local_path=a.storage_key
+                        WHERE a.bvid=? AND a.role='video' ORDER BY a.id DESC LIMIT 1) DESC,
+                        id DESC LIMIT 1""", (bvid, cid, bvid)).fetchone()
+                if row:
+                    path = (root / row[0]).resolve()
+                    return str(path) if root in path.parents and path.is_file() else None
+                binding = db.execute("SELECT page FROM legacy_part_bindings WHERE bvid=? AND cid=?",
+                                     (bvid, cid)).fetchone()
+                if not binding:
+                    return None
+                page = binding[0]
+            elif db.execute("SELECT 1 FROM page_sets WHERE bvid=?", (bvid,)).fetchone():
+                return None
+    folder = (root / "media" / bvid / f"p{page}").resolve()
+    if root not in folder.parents:
+        return None
+    for ext in ("mp4", "mkv", "m4s"):
+        candidate = folder / f"{bvid}-p{page}.{ext}"
+        if candidate.is_file():
+            return str(candidate)
+    return None
 
 
 def transcribe(cmd: list[str], media: str, language: str, out_fmt: str) -> str | None:
