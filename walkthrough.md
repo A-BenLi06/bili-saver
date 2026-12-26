@@ -485,6 +485,10 @@ Regression passed for app including DeepR3Providers.
 
 Regression passed for plugin fixtures.
 
+## 2026-12-26T20:56:56+08:00 - F12 Use the video description when caption context is unavailable
+
+Regression passed for plugin fixtures.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

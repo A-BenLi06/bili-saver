@@ -68,6 +68,8 @@ def main():
         return
     text = collect_context(ctx.get("data_dir", ""), bvid, int(cfg.get("max_chars") or 6000))
     if not text:
+        text = ((ev.get("payload") or {}).get("description") or "").strip()[:int(cfg.get("max_chars") or 6000)]
+    if not text:
         print(json.dumps({"op": "log", "params": {"msg": "无字幕/简介可总结: " + bvid}}))
         return
     summary = chat(cfg, f"请用中文把以下视频内容总结成 5 句以内的要点摘要：\n\n{text}")
