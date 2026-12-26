@@ -1,0 +1,380 @@
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"bili-saver/internal/assets"
+	"bili-saver/internal/config"
+	"bili-saver/internal/plugin"
+	"bili-saver/internal/store"
+)
+
+const r3BV = "BV1xx411c7mD"
+
+func r3Check(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func r3Request(t *testing.T, a *App) *store.DownloadRequest {
+	t.Helper()
+	u, err := a.St.CreateUser("retry-user", "password", "user", 1)
+	r3Check(t, err)
+	r3Check(t, a.St.UpsertVideo(&store.Video{Bvid: r3BV, Status: "ok", FirstArchivedAt: 1, PagesCount: 1}))
+	r3Check(t, a.St.AddUserVideo(u.ID, r3BV))
+	request, err := a.St.RequestUserDownload(u.ID, r3BV, 1, false)
+	r3Check(t, err)
+	return request
+}
+
+func r3Start(t *testing.T, a *App, r *store.DownloadRequest) int64 {
+	t.Helper()
+	id, _, _, err := a.St.QueueUserDownload(r.ID, store.Now(), false)
+	r3Check(t, err)
+	if id == 0 {
+		t.Fatal("expected job")
+	}
+	active, err := a.St.BeginUserDownload(r.ID, id)
+	r3Check(t, err)
+	if !active {
+		t.Fatal("request did not start")
+	}
+	return id
+}
+
+func TestDeepR3Retry(t *testing.T) {
+	for _, mode := range []string{"personal", "admin"} {
+		t.Run(mode, func(t *testing.T) {
+			a := newTestApp(t)
+			offline := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "offline", 503) }))
+			defer offline.Close()
+			a.API.SetBase(offline.URL, offline.URL)
+			r := r3Request(t, a)
+			old := r3Start(t, a, r)
+			_, err := a.St.DB.Exec("UPDATE user_download_requests SET attempts=4 WHERE id=?", r.ID)
+			r3Check(t, err)
+			r3Check(t, a.St.FinishUserDownload(r.ID, false, false, errors.New("fixture failure")))
+			_, err = a.St.DB.Exec("UPDATE jobs SET state='failed' WHERE id=?", old)
+			r3Check(t, err)
+			before, err := a.St.UserDownload(r.UserID, r3BV)
+			r3Check(t, err)
+			if before.State != "failed" {
+				t.Fatal(before)
+			}
+			if mode == "personal" {
+				_, err = a.St.RequestUserDownload(r.UserID, r3BV, 1, true)
+				r3Check(t, err)
+				r3Check(t, a.Mgr.PumpUserDownloads(a.Cfg.DataDir))
+				current, err := a.St.UserDownload(r.UserID, r3BV)
+				r3Check(t, err)
+				q, err := a.St.DownloadQuota(r.UserID, store.Now())
+				r3Check(t, err)
+				if current.JobID <= old || current.State != "queued" || q.Reserved != 1 {
+					t.Fatal(current, q)
+				}
+				return
+			}
+			// Let the new worker succeed locally if retry is actually bound to the request.
+			r3Check(t, a.St.UpsertPage(&store.Page{Bvid: r3BV, Page: 1, Cid: 42}))
+			file := filepath.Join(a.Cfg.DataDir, "media", r3BV, "p1", r3BV+"-p1.mp4")
+			r3Check(t, os.MkdirAll(filepath.Dir(file), 0700))
+			r3Check(t, os.WriteFile(file, []byte("existing video"), 0600))
+			if !a.St.VideoFilesPresent(a.Cfg.DataDir, r3BV) {
+				t.Fatal("file unavailable")
+			}
+			srv, client := journeyHTTP(t, a)
+			resp, err := client.Post(fmt.Sprintf("%s/api/v1/jobs/%d/retry", srv.URL, old), "application/json", nil)
+			r3Check(t, err)
+			defer resp.Body.Close()
+			var out struct{ Job int64 }
+			if resp.StatusCode != 200 {
+				t.Fatal(resp.Status)
+			}
+			r3Check(t, json.NewDecoder(resp.Body).Decode(&out))
+			if out.Job <= old {
+				t.Fatal(out)
+			}
+			r3Check(t, a.Mgr.Start(t.Context()))
+			until := time.Now().Add(8 * time.Second)
+			for {
+				j, err := a.St.GetJob(out.Job)
+				r3Check(t, err)
+				if j.State == "done" || j.State == "failed" {
+					current, err := a.St.UserDownload(r.UserID, r3BV)
+					r3Check(t, err)
+					q, err := a.St.DownloadQuota(r.UserID, store.Now())
+					r3Check(t, err)
+					t.Logf("HTTP=%d new job=%d %s request=%s bound=%d quota=%+v", resp.StatusCode, out.Job, j.State, current.State, current.JobID, q)
+					if j.State == "done" && current.State == "failed" {
+						t.Error("retry job reported success without retrying failed request")
+					}
+					break
+				}
+				if time.Now().After(until) {
+					t.Fatal("worker timeout", j)
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
+	}
+}
+
+func TestDeepR3SourceRetry(t *testing.T) {
+	for _, last := range []int64{0, 1} {
+		t.Run(fmt.Sprintf("last-sync-%d", last), func(t *testing.T) {
+			a := newTestApp(t)
+			u, err := a.St.CreateUser("source-user", "password", "user", 1)
+			r3Check(t, err)
+			remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/x/v3/fav/resource/list" {
+					t.Errorf("unexpected request %s", r.URL.Path)
+				}
+				fmt.Fprintf(w, `{"code":0,"data":{"has_more":false,"medias":[{"type":2,"bvid":%q}]}}`, r3BV)
+			}))
+			defer remote.Close()
+			a.API.SetBase(remote.URL, remote.URL)
+			src := &store.Source{Type: "favlist", ExtID: "123456", UserID: u.ID, Watch: true, AutoDownload: 1, CreatedAt: 1, Extra: "{}"}
+			id, err := a.St.UpsertSource(src)
+			r3Check(t, err)
+			if last != 0 {
+				r3Check(t, a.St.SetSourceSynced(id, last))
+				_, err = a.St.DB.Exec("UPDATE sources SET personal_scanned=1 WHERE id=?", id)
+				r3Check(t, err)
+			}
+			_, err = a.St.DB.Exec("CREATE TRIGGER fault BEFORE INSERT ON user_download_requests BEGIN SELECT RAISE(ABORT,'temporary request failure'); END")
+			r3Check(t, err)
+			syncSource := func() error {
+				return a.jobSyncSource(t.Context(), &store.Job{PayloadJSON: fmt.Sprintf(`{"source_id":%d}`, id)}, func(float64, string) {})
+			}
+			first := syncSource()
+			if first == nil {
+				t.Fatal("fault did not occur")
+			}
+			_, err = a.St.DB.Exec("DROP TRIGGER fault")
+			r3Check(t, err)
+			r3Check(t, syncSource())
+			has, err := a.St.UserHasVideo(u.ID, r3BV)
+			r3Check(t, err)
+			var children int
+			r3Check(t, a.St.DB.QueryRow("SELECT count(*) FROM jobs WHERE type='archive'").Scan(&children))
+			if !has || children != 1 {
+				t.Fatal(first, has, children)
+			}
+			req, err := a.St.UserDownload(u.ID, r3BV)
+			t.Logf("first=%v replay=ok membership=%t children=%d request=%v err=%v", first, has, children, req, err)
+			if errors.Is(err, store.ErrNotFound) {
+				t.Fatal("retry skipped the interrupted automatic request")
+			}
+			r3Check(t, err)
+			if req.State != "waiting" {
+				t.Fatal(req)
+			}
+		})
+	}
+}
+
+func TestDeepR3FileRecovery(t *testing.T) {
+	for _, mode := range []string{"legacy", "object"} {
+		for _, path := range []string{"pump", "replay"} {
+			t.Run(mode+"-"+path, func(t *testing.T) {
+				a := newTestApp(t)
+				r := r3Request(t, a)
+				p := &store.Page{Bvid: r3BV, Cid: 42, Page: 1}
+				r3Check(t, a.St.UpsertPage(p))
+				var jobID int64
+				if path == "replay" {
+					jobID = r3Start(t, a, r)
+				}
+				root := a.Cfg.DataDir
+				if mode == "legacy" {
+					file := filepath.Join(root, "media", r3BV, "p1", r3BV+"-p1.mp4")
+					r3Check(t, os.MkdirAll(filepath.Dir(file), 0700))
+					r3Check(t, os.WriteFile(file, []byte("existing MP4"), 0600))
+				} else {
+					r3Check(t, a.St.ObservePages(r3BV, []*store.Page{p}, 1))
+					file := filepath.Join(t.TempDir(), "part.mp4")
+					r3Check(t, os.WriteFile(file, []byte("existing MP4"), 0600))
+					svc := assets.Service{Store: a.St, Root: root}
+					_, err := svc.Import(t.Context(), file, store.Asset{Bvid: r3BV, Cid: p.Cid, Role: "video", Origin: "bilibili", PolicyHash: "fixture", Provenance: "fixture"})
+					r3Check(t, err)
+				}
+				if !a.St.VideoFilesPresent(root, r3BV) {
+					t.Fatal("part not present")
+				}
+				if path == "replay" {
+					j, err := a.St.GetJob(jobID)
+					r3Check(t, err)
+					r3Check(t, a.jobUserDownload(t.Context(), j, func(float64, string) {}))
+				} else {
+					r3Check(t, a.Mgr.PumpUserDownloads(root))
+				}
+				got, err := a.St.UserDownload(r.UserID, r3BV)
+				r3Check(t, err)
+				v, err := a.St.GetVideo(r3BV)
+				r3Check(t, err)
+				actual, err := a.St.PartLocalPath(r3BV, 1)
+				r3Check(t, err)
+				_, err = os.Stat(filepath.Join(root, actual))
+				r3Check(t, err)
+				if got.State != "done" || !v.Downloaded {
+					t.Fatal(got, v.Downloaded)
+				}
+				_, err = os.Stat(filepath.Join(root, v.LocalPath))
+				t.Logf("done=%t saved=%q actual=%q savedExists=%t", v.Downloaded, v.LocalPath, actual, err == nil)
+				if v.LocalPath == "" || err != nil {
+					t.Error("completed request references a missing file")
+				}
+			})
+		}
+	}
+}
+
+func TestDeepR3Providers(t *testing.T) {
+	py, err := exec.LookPath("python")
+	r3Check(t, err)
+	for _, tc := range []struct{ id, query string }{
+		{"ai-search", "SELECT COUNT(*) FROM embeddings"},
+		{"ai-summary", "SELECT COUNT(*) FROM derived_summaries"},
+		{"ai-tagger", "SELECT COUNT(*) FROM video_tags"},
+	} {
+		for _, status := range []int{200, 503} {
+			t.Run(fmt.Sprintf("%s-%d", tc.id, status), func(t *testing.T) {
+				a := newTestApp(t)
+				editTestConfig(a, func(c *config.Config) { c.Media.Enabled = false })
+				var calls atomic.Int32
+				provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					// Consume and validate the entire POST before replying. On Windows an
+					// unread request body can reset the connection before Python reads the response.
+					body, err := io.ReadAll(r.Body)
+					if err != nil || !json.Valid(body) || r.Method != http.MethodPost {
+						t.Errorf("invalid provider request, method=%s err=%v", r.Method, err)
+						http.Error(w, "bad request", 400)
+						return
+					}
+					calls.Add(1)
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(status)
+					if status != 200 {
+						fmt.Fprint(w, `{"error":"temporary failure"}`)
+						return
+					}
+					switch r.URL.Path {
+					case "/v1/embeddings":
+						fmt.Fprint(w, `{"data":[{"embedding":[1,0]}]}`)
+					case "/v1/chat/completions":
+						fmt.Fprint(w, `{"choices":[{"message":{"content":"alpha,beta,gamma"}}]}`)
+					default:
+						t.Errorf("unexpected endpoint %s", r.URL.Path)
+					}
+				}))
+				defer provider.Close()
+				src := filepath.Join("..", "..", "plugins", tc.id)
+				m, err := plugin.LoadManifest(src)
+				r3Check(t, err)
+				dst := filepath.Join(a.Cfg.View().Plugins.Dir, tc.id)
+				r3Check(t, os.MkdirAll(dst, 0700))
+				script, err := os.ReadFile(filepath.Join(src, m.Entry[1]))
+				r3Check(t, err)
+				r3Check(t, os.WriteFile(filepath.Join(dst, m.Entry[1]), script, 0600))
+				m.Entry[0] = py
+				m.Config["api_base"] = provider.URL + "/v1"
+				m.Config["api_key"] = ""
+				m.TimeoutSec = 15
+				manifest, err := json.Marshal(m)
+				r3Check(t, err)
+				r3Check(t, os.WriteFile(filepath.Join(dst, "manifest.yaml"), manifest, 0600))
+				r3Check(t, a.ReloadPlugins())
+				subs := filepath.Join(a.Cfg.DataDir, "media", r3BV, "subs")
+				r3Check(t, os.MkdirAll(subs, 0700))
+				r3Check(t, os.WriteFile(filepath.Join(subs, "en.bcc.json"), []byte(`{"body":[{"content":"sample caption"}]}`), 0600))
+				id, err := a.St.EnqueueEvent("video.downloaded", map[string]any{"bvid": r3BV, "title": "Sample", "description": "Fixture"})
+				r3Check(t, err)
+				r3Check(t, a.DrainDeliveries(t.Context()))
+				var state string
+				var attempts, rows int
+				var ok bool
+				var auditError string
+				r3Check(t, a.St.DB.QueryRow("SELECT state,attempts FROM event_deliveries WHERE event_id=? AND target=?", id, "plugin:"+tc.id).Scan(&state, &attempts))
+				r3Check(t, a.St.DB.QueryRow("SELECT ok,error FROM plugin_runs WHERE plugin_id=?", tc.id).Scan(&ok, &auditError))
+				r3Check(t, a.St.DB.QueryRow(tc.query).Scan(&rows))
+				t.Logf("calls=%d auditOK=%t auditError=%q delivery=%s attempts=%d outputRows=%d", calls.Load(), ok, auditError, state, attempts, rows)
+				if calls.Load() != 1 {
+					t.Fatal("unverified provider call")
+				}
+				if status == 200 {
+					if !ok || state != "done" || rows == 0 {
+						t.Fatal("valid response did not produce output")
+					}
+				} else if ok || state != "pending" || attempts < 1 || rows != 0 {
+					t.Error("provider failure needs a failed audit and a retryable delivery")
+				}
+			})
+		}
+	}
+}
+
+func TestDeepR3WaitReason(t *testing.T) {
+	for _, mode := range []string{"quota-exhausted", "shared-file"} {
+		t.Run(mode, func(t *testing.T) {
+			a := newTestApp(t)
+			owner := r3Request(t, a)
+			r3Start(t, a, owner)
+			cap := 2
+			target := r3BV
+			if mode == "quota-exhausted" {
+				cap = 0
+				target = "BV1xx411c7mE"
+				r3Check(t, a.St.UpsertVideo(&store.Video{Bvid: target, Status: "ok", FirstArchivedAt: 1}))
+			}
+			tier, err := a.St.UpsertTier(&store.UserTier{Name: "fixture", MaxDailyAdds: 20, MaxDailyDownloads: cap, MinIntervalMin: 60})
+			r3Check(t, err)
+			u, err := a.St.CreateUser("waiting-user", "password", "user", tier)
+			r3Check(t, err)
+			r3Check(t, a.St.AddUserVideo(u.ID, target))
+			srv := httptest.NewServer(a.HTTPHandler())
+			defer srv.Close()
+			client := srv.Client()
+			jar, err := cookiejar.New(nil)
+			r3Check(t, err)
+			client.Jar = jar
+			login, err := client.Post(srv.URL+"/api/v1/auth/login", "application/json", strings.NewReader(`{"username":"waiting-user","password":"password"}`))
+			r3Check(t, err)
+			login.Body.Close()
+			if login.StatusCode != 200 {
+				t.Fatal(login.Status)
+			}
+			response, err := client.Post(srv.URL+"/api/v1/videos/"+target+"/download", "application/json", nil)
+			r3Check(t, err)
+			defer response.Body.Close()
+			if response.StatusCode != 200 {
+				t.Fatal(response.Status)
+			}
+			var result struct{ State string }
+			r3Check(t, json.NewDecoder(response.Body).Decode(&result))
+			q, err := a.St.DownloadQuota(u.ID, store.Now())
+			r3Check(t, err)
+			t.Logf("state=%s limit=%d quota=%+v", result.State, cap, q)
+			if q.Waiting != 1 || q.Reserved+q.Used != 0 {
+				t.Fatal(q)
+			}
+			if (result.State == "waiting_quota") != (cap == 0) {
+				t.Error("server reported a misleading wait reason")
+			}
+		})
+	}
+}

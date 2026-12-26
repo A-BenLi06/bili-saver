@@ -1,0 +1,53 @@
+package store
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestDeepR3Backoff(t *testing.T) {
+	for _, mode := range []string{"different-users", "same-user"} {
+		t.Run(mode, func(t *testing.T) {
+			s := openTest(t)
+			first := personalUser(t, s, "first", 2)
+			second := first
+			if mode == "different-users" {
+				second = personalUser(t, s, "second", 2)
+			}
+			a := personalRequest(t, s, first.ID, "BV1xx411c7mD")
+			b := personalRequest(t, s, second.ID, "BV1xx411c7mE")
+			for _, req := range []*DownloadRequest{a, b} {
+				job, _, _, err := s.QueueUserDownload(req.ID, Now(), false)
+				if err != nil || job == 0 {
+					t.Fatal(job, err)
+				}
+				if ok, err := s.BeginUserDownload(req.ID, job); err != nil || !ok {
+					t.Fatal(ok, err)
+				}
+			}
+			fail := func(req *DownloadRequest) {
+				if err := s.FinishUserDownload(req.ID, false, false, errors.New("temporary outage")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			fail(a)
+			before, err := s.UserDownload(first.ID, a.Bvid)
+			if err != nil || before.NextAttemptAt <= Now() {
+				t.Fatal(before, err)
+			}
+			fail(b)
+			after, err := s.UserDownload(first.ID, a.Bvid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ready, err := s.PendingUserDownloads(Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("deadline before=%d after=%d immediately due=%v", before.NextAttemptAt, after.NextAttemptAt, ready)
+			if before.NextAttemptAt != after.NextAttemptAt || len(ready) > 0 {
+				t.Error("second failure erased unrelated retry backoff")
+			}
+		})
+	}
+}

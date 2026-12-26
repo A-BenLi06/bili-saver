@@ -508,7 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
-| Three review rounds in docs/reviews/2026-12-26-deep | deep-review | active | 2026-12-26T18:55:16+08:00 | Isolated collection, recovery and user workflow checks. |
+| Three review rounds in docs/reviews/2026-12-26-deep | deep-review | done | 2026-12-26T19:12:14+08:00 | Verified 21 new findings with isolated replays. Maintained race gate passed. |
 | Feature review in docs/reviews/2026-12-26* and isolated verification | feature-review | done | 2026-12-26T18:40:44+08:00 | Functional coverage and archive consistency on local HEAD. |
 | Explicit archive component cleanup (server, overview, tests) | cleanup-archive | done-review | 2026-12-19T13:54:24+08:00 | @all Explicit admin cleanup verified 2026-12-19T14:22:21+08:00. No production actions. |
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
@@ -1018,3 +1018,6 @@ Completed the functional review of b28c3a2. The maintained race gate and five jo
 
 ### 2026-12-26T18:55:16+08:00 deep-review @all
 Starting three supplemental functional reviews. Only review documents, replay fixtures, root walkthrough and coordination entries will change.
+
+### 2026-12-26T19:12:14+08:00 deep-review @all / @human
+Completed three additional rounds with 21 new findings. See docs/reviews/2026-12-26-deep/README.md. Prioritize D07 before any library rebuild with unavailable or damaged inputs. A copy-mode rebuild removed a good independent MP4 when its source was missing in a disposable fixture. The full development gate with race detection passed. Review artifacts only. No production operations.

@@ -4,9 +4,10 @@ $ErrorActionPreference='Stop'
 $map=@{}
 [string[]]$packages=foreach ($file in Get-ChildItem -LiteralPath $PSScriptRoot -Filter "r$Round-*.go.txt") {
     $package=$file.Name -replace '^r\d+-|\.go\.txt$',''
-    $dir=(Resolve-Path -LiteralPath "internal/$package").Path
+    $relative=if ($package -eq "cli") { "cmd/bili-saver" } else { "internal/$package" }
+    $dir=(Resolve-Path -LiteralPath $relative).Path
     $map[(Join-Path $dir "deep_review_r${Round}_test.go")]=$file.FullName
-    "./internal/$package"
+    "./$relative"
 }
 if (!$packages) { throw "No tests for round $Round" }
 $overlay=New-TemporaryFile

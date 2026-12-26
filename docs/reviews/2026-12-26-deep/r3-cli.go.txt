@@ -1,0 +1,183 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"bili-saver/internal/app"
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+)
+
+const r3Video = "BV1xx411c7mD"
+
+func r3Check(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func r3CLI(t *testing.T, failView bool) *app.App {
+	t.Helper()
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Bilibili.MinReqMs = 1
+	cfg.Bilibili.CookieFile = filepath.Join(cfg.DataDir, "cookies.json")
+	cfg.Download.AutoDownload = false
+	cfg.Media.Enabled = false
+	cfg.Normalize()
+	a, err := app.New(cfg, nil)
+	r3Check(t, err)
+	t.Cleanup(func() { a.Close() })
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		var data string
+		switch r.URL.Path {
+		case "/x/v3/fav/resource/list":
+			data = `{"has_more":false,"medias":[{"type":2,"bvid":"BV1xx411c7mD"}]}`
+		case "/x/web-interface/view":
+			if failView {
+				fmt.Fprint(w, `{"code":-400,"message":"fixture metadata error"}`)
+				return
+			}
+			data = `{"bvid":"BV1xx411c7mD","aid":111,"title":"fixture","videos":1,"duration":10,"cid":101,"owner":{"mid":0,"name":"fixture"},"stat":{"reply":0},"pages":[{"cid":101,"page":1,"part":"first","duration":10}]}`
+		case "/x/web-interface/nav":
+			data = `{"isLogin":false,"wbi_img":{"img_url":"https://fixture.invalid/7cd084941338484aae1ad9425b94feee.png","sub_url":"https://fixture.invalid/4932ca060261963d2e9c20273d95603c.png"}}`
+		case "/x/frontend/finger/spi":
+			data = `{"b_3":"fixture-3","b_4":"fixture-4"}`
+		case "/x/tag/archive/tags":
+			data = "[]"
+		case "/x/web-interface/view/conclusion/get":
+			data = "{}"
+		case "/x/player/wbi/v2":
+			data = `{"subtitle":{"subtitles":[]}}`
+		case "/x/v2/dm/web/seg.so", "/x/v2/dm/wbi/web/seg.so":
+			w.Header().Set("Content-Type", "application/octet-stream")
+			return
+		case "/x/v2/reply/wbi/main":
+			data = `{"cursor":{"is_end":true,"next":0,"all_count":0},"replies":[]}`
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+			http.Error(w, "unexpected", 404)
+			return
+		}
+		fmt.Fprintf(w, `{"code":0,"data":%s}`, data)
+	}))
+	t.Cleanup(remote.Close)
+	a.API.SetBase(remote.URL, remote.URL)
+	return a
+}
+
+func TestDeepR3CLISource(t *testing.T) {
+	for _, mode := range []string{"interval", "personal", "failed-once", "successful-once"} {
+		t.Run(mode, func(t *testing.T) {
+			a := r3CLI(t, mode == "failed-once")
+			src := &store.Source{Type: "favlist", ExtID: "123456", Watch: true, SyncMode: "interval", AutoDownload: 1, CreatedAt: 1, Extra: "{}"}
+			if mode == "failed-once" || mode == "successful-once" {
+				src.SyncMode = "once"
+			}
+			if mode == "personal" {
+				u, err := a.St.CreateUser("subscriber", "password", "user", 1)
+				r3Check(t, err)
+				src.UserID = u.ID
+			}
+			id, err := a.St.UpsertSource(src)
+			r3Check(t, err)
+			runSync(a)
+			saved, err := a.St.GetSource(id)
+			r3Check(t, err)
+			_, videoErr := a.St.GetVideo(r3Video)
+			due, err := a.St.DueSources(360, store.Now()+86400)
+			r3Check(t, err)
+			t.Logf("video=%v watch=%t timestamp=%d dueAfterDay=%d", videoErr, saved.Watch, saved.LastSyncAt, len(due))
+			if mode == "failed-once" {
+				if !errors.Is(videoErr, store.ErrNotFound) {
+					t.Fatal("metadata failure not reached", videoErr)
+				}
+				if saved.LastSyncAt != 0 || len(due) == 0 {
+					t.Error("failed CLI scan acknowledged and excluded from scheduler")
+				}
+				return
+			}
+			r3Check(t, videoErr)
+			if saved.LastSyncAt == 0 {
+				t.Fatal("timestamp missing")
+			}
+			if mode == "personal" {
+				has, err := a.St.UserHasVideo(src.UserID, r3Video)
+				r3Check(t, err)
+				sources, err := a.St.ListUserVideoSources(src.UserID, r3Video)
+				r3Check(t, err)
+				_, reqErr := a.St.UserDownload(src.UserID, r3Video)
+				t.Logf("user membership=%t sources=%d request=%v", has, len(sources), reqErr)
+				if !has || len(sources) != 1 || reqErr != nil {
+					t.Error("personal scan did not populate the subscriber library or download request")
+				}
+			} else if mode == "successful-once" {
+				runSync(a)
+				var archives int
+				r3Check(t, a.St.DB.QueryRow("SELECT COUNT(*) FROM archive_events WHERE event='video.archived'").Scan(&archives))
+				t.Logf("archived events after two syncs=%d", archives)
+				if saved.Watch || archives != 1 {
+					t.Error("CLI repeated a completed once source")
+				}
+			} else if !saved.Watch || len(due) != 1 {
+				t.Error("interval source did not remain due")
+			}
+		})
+	}
+}
+
+func TestDeepR3CLIDelivery(t *testing.T) {
+	for _, mode := range []string{"add", "add-with-backlog", "sync"} {
+		t.Run(mode, func(t *testing.T) {
+			a := r3CLI(t, false)
+			py, err := exec.LookPath("python")
+			r3Check(t, err)
+			dir := filepath.Join(a.Cfg.View().Plugins.Dir, "probe")
+			r3Check(t, os.MkdirAll(dir, 0700))
+			manifest, err := json.Marshal(map[string]any{"id": "probe", "version": "1.0.0", "type": "process", "entry": []string{py, "probe.py"}, "events": []string{"video.archived"}, "timeout_sec": 15})
+			r3Check(t, err)
+			r3Check(t, os.WriteFile(filepath.Join(dir, "manifest.yaml"), manifest, 0600))
+			r3Check(t, os.WriteFile(filepath.Join(dir, "probe.py"), []byte("import json,sys\nassert json.loads(sys.stdin.readline())['event']=='video.archived'\n"), 0600))
+			r3Check(t, a.ReloadPlugins())
+			if mode == "add-with-backlog" {
+				for i := 0; i < 32; i++ {
+					_, err := a.St.EnqueueEvent("video.downloaded", map[string]any{"bvid": fmt.Sprintf("fixture-%d", i)})
+					r3Check(t, err)
+				}
+			}
+			if mode == "sync" {
+				_, err := a.St.UpsertSource(&store.Source{Type: "video", ExtID: r3Video, Watch: true, CreatedAt: 1, Extra: "{}"})
+				r3Check(t, err)
+				runSync(a)
+			} else {
+				runAdd(a, []string{r3Video})
+			}
+			_, err = a.St.GetVideo(r3Video)
+			r3Check(t, err)
+			var state string
+			r3Check(t, a.St.DB.QueryRow("SELECT state FROM event_deliveries WHERE target='plugin:probe'").Scan(&state))
+			var runs int
+			r3Check(t, a.St.DB.QueryRow("SELECT count(*) FROM plugin_runs WHERE plugin_id='probe' AND ok=1").Scan(&runs))
+			t.Logf("on return delivery=%s runs=%d", state, runs)
+			if state != "done" || runs != 1 {
+				r3Check(t, a.DrainDeliveries(t.Context()))
+				var later string
+				r3Check(t, a.St.DB.QueryRow("SELECT state FROM event_deliveries WHERE target='plugin:probe'").Scan(&later))
+				if later != "done" {
+					t.Fatal("extra delivery pass failed", later)
+				}
+				t.Error("CLI returned before the ready plugin ran, one additional pass succeeded")
+			}
+		})
+	}
+}

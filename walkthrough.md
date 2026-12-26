@@ -354,3 +354,9 @@ Used local HTTP responses and durable database checks to test whether disappeara
 ## 2026-12-26T19:02:08+08:00 - Functional review round 2 of 3
 
 Compared file availability, policy selection, restoration and media output under controlled source changes. [Round 2](docs/reviews/2026-12-26-deep/round-2.md) records six new findings. Two overlay runs each produced nine unexpected outcomes and seven passing controls. A separate CLI experiment reproduced removal and zero-byte replacement of a 43,441-byte independent copy during rebuild. The healthy control retained identical bytes. The maintained python scripts/check.py gate passed. All operations used isolated fixtures and a temporary executable.
+
+## 2026-12-26T19:12:14+08:00 - Functional review round 3 of 3
+
+Followed administrator retry, personal subscriptions, quota, recovered files, process plugins and CLI commands through to persisted results. [Round 3](docs/reviews/2026-12-26-deep/round-3.md) records nine new findings. The runner now also supports command-package overlays. After an early loopback reset the provider fixture reads each complete request before responding. Three race-enabled replays each produced 14 unexpected outcomes and 11 passing controls.
+
+The [three-round summary](docs/reviews/2026-12-26-deep/README.md) groups 21 new findings from 52 distinct Go cases. Rechecked the first two rounds twice each with the race detector. The maintained python scripts/check.py --race gate passed. All work stayed in review and coordination files. No product changes or production operations.
