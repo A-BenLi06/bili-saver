@@ -750,6 +750,9 @@ func (b *Bridge) buildShowEntry(v *store.Video, plan *showPlan, lib *store.Media
 	if err := b.artwork(seasonDir, v, base+"-thumb.jpg"); err != nil {
 		return err
 	}
+	if err := b.linkMultiPExtras(seasonDir, v, lib); err != nil {
+		return err
+	}
 	if err := b.linkSubtitles(seasonDir, base, v, lib.LinkMode); err != nil {
 		return err
 	}

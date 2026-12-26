@@ -437,6 +437,10 @@ Regression passed for archiveops archivepath including RestoredLocation|TestKey.
 
 Regression passed for downloader including AssetSelection.
 
+## 2026-12-26T20:52:50+08:00 - D12 Publish additional show parts and their CID subtitles under season extras
+
+Regression passed for media including AllParts|LastGoodCopy.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
