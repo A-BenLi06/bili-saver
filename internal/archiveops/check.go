@@ -103,6 +103,59 @@ func checkLocked(ctx context.Context, root string) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	if hasTable(db, "page_sets") && hasTable(db, "archive_assets") {
+		rows, err = db.QueryContext(ctx, `SELECT bvid FROM videos WHERE downloaded=1`)
+		if err != nil {
+			return nil, err
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if err = rows.Scan(&id); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+		rows.Close()
+		if err = rows.Err(); err != nil {
+			return nil, err
+		}
+		st := &store.Store{DB: db}
+		for _, id := range ids {
+			if err = ctx.Err(); err != nil {
+				return nil, err
+			}
+			pages, e := st.ListPages(id)
+			if e != nil {
+				r.Issues = append(r.Issues, Issue{"parts", id, e.Error()})
+				continue
+			}
+			for _, part := range pages {
+				// Indexed files are already verified by digest in the asset pass below.
+				if _, err := st.FindAsset(id, part.Cid, "video", ""); err == nil {
+					continue
+				} else if err != store.ErrNotFound {
+					return nil, err
+				}
+				key, e := st.PartLocalPath(id, part.Page)
+				if e == nil {
+					var path string
+					path, e = archivepath.Resolve(root, key)
+					if e == nil {
+						var info os.FileInfo
+						info, e = os.Stat(path)
+						if e == nil && (!info.Mode().IsRegular() || info.Size() == 0) {
+							e = fmt.Errorf("empty or invalid video")
+						}
+					}
+				}
+				if e != nil {
+					r.Issues = append(r.Issues, Issue{"parts", id, fmt.Sprintf("P%d CID %d: %v", part.Page, part.Cid, e)})
+				}
+			}
+		}
+	}
 	for _, item := range []struct{ table, column string }{{"videos", "local_path"}, {"subtitles", "file_path"}} {
 		rows, err = db.QueryContext(ctx, `SELECT DISTINCT `+item.column+` FROM `+item.table+` WHERE `+item.column+`<>''`)
 		if err != nil {

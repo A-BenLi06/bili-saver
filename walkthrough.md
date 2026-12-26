@@ -424,3 +424,11 @@ Regression passed for collector including PartTransition.
 ## 2026-12-26T20:52:30+08:00 - F5 Exclude retired CID references from current download invalidation during cleanup
 
 Regression passed for server including HistoricalCleanup|ArchiveCleanup.
+
+## 2026-12-26T20:52:33+08:00 - D09 Check each downloaded current part including unindexed legacy files
+
+Regression passed for archiveops including CoverageCheck|TestCheck.
+
+## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
+
+Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
