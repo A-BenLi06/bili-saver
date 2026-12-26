@@ -108,7 +108,7 @@ func (c *Collector) SyncSpaceDynamics(ctx context.Context, mid int64) (videoBvid
 			return videoBvids, err
 		}
 		if len(feed.Items) == 0 {
-			full = true
+			full = !feed.HasMore
 			break
 		}
 		for _, it := range feed.Items {
@@ -125,7 +125,7 @@ func (c *Collector) SyncSpaceDynamics(ctx context.Context, mid int64) (videoBvid
 			}
 		}
 		if !feed.HasMore || feed.NextOffset == "" || feed.NextOffset == offset {
-			full = true
+			full = !feed.HasMore
 			break
 		}
 		offset = feed.NextOffset

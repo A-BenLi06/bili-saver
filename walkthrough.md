@@ -372,3 +372,7 @@ Regression passed for downloader including AssetSelection/(unchanged|same-length
 ## 2026-12-26T20:49:57+08:00 - D01 Scan past empty interior danmaku segments within the reported duration
 
 Regression passed for collector including SparseSegments.
+
+## 2026-12-26T20:50:13+08:00 - F2 Withhold dynamic disappearance on stalled or empty intermediate pages
+
+Regression passed for collector including UnfinishedDynamicFeed.
