@@ -356,6 +356,9 @@ func runExportNFO(a *app.App) {
 	for _, e := range res.Errors {
 		fmt.Println(" -", e)
 	}
+	if len(res.Errors) > 0 {
+		fatal(fmt.Errorf("media rebuild incomplete (%d errors)", len(res.Errors)))
+	}
 }
 
 // runCards 为已归档视频生成快速预览卡片（derived 层，供分享功能使用）。

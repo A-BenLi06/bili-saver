@@ -398,6 +398,17 @@ func mediaURLEscape(rel string) string {
 	return strings.Join(segs, "/")
 }
 
+func validateVideoInput(src string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return fmt.Errorf("missing or empty video input %s", src)
+	}
+	return nil
+}
+
 // buildMovieEntry Movies/{标题} ({年})/{标题}.mp4 + 元数据 + 图片组 + 外挂字幕
 func (b *Bridge) buildMovieEntry(v *store.Video, lib *store.MediaLibrary, res *Result, biliTags []string) error {
 	if !v.Downloaded || v.LocalPath == "" {
@@ -418,9 +429,8 @@ func (b *Bridge) buildMovieEntry(v *store.Video, lib *store.MediaLibrary, res *R
 	if resolveErr != nil {
 		return resolveErr
 	}
-	if _, err := os.Stat(src); err != nil {
-		res.Skipped++
-		return nil
+	if err := validateVideoInput(src); err != nil {
+		return err
 	}
 	year := time.Unix(v.Pubdate, 0).Year()
 	title := sanitizeFS(v.Title)
@@ -470,15 +480,13 @@ func (b *Bridge) linkMultiPExtras(dir string, v *store.Video, lib *store.MediaLi
 		}
 		rel, err := b.St.PartLocalPath(v.Bvid, p.Page)
 		if err != nil {
-			continue
+			return err
 		}
 		src, err := archivepath.Resolve(b.Cfg.View().DataDir, rel)
 		if err != nil {
 			return err
 		}
-		if _, err = os.Stat(src); os.IsNotExist(err) {
-			continue
-		} else if err != nil {
+		if err = validateVideoInput(src); err != nil {
 			return err
 		}
 		extras := filepath.Join(dir, "extras")
@@ -703,9 +711,8 @@ func (b *Bridge) buildShowEntry(v *store.Video, plan *showPlan, lib *store.Media
 	if resolveErr != nil {
 		return resolveErr
 	}
-	if _, err := os.Stat(src); err != nil {
-		res.Skipped++
-		return nil
+	if err := validateVideoInput(src); err != nil {
+		return err
 	}
 	ep := plan.episodes[v.Bvid]
 	show := plan.name

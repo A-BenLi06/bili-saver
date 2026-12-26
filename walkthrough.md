@@ -360,3 +360,7 @@ Compared file availability, policy selection, restoration and media output under
 Followed administrator retry, personal subscriptions, quota, recovered files, process plugins and CLI commands through to persisted results. [Round 3](docs/reviews/2026-12-26-deep/round-3.md) records nine new findings. The runner now also supports command-package overlays. After an early loopback reset the provider fixture reads each complete request before responding. Three race-enabled replays each produced 14 unexpected outcomes and 11 passing controls.
 
 The [three-round summary](docs/reviews/2026-12-26-deep/README.md) groups 21 new findings from 52 distinct Go cases. Rechecked the first two rounds twice each with the race detector. The maintained python scripts/check.py --race gate passed. All work stayed in review and coordination files. No product changes or production operations.
+
+## 2026-12-26T20:48:34+08:00 - D07 Reject missing or empty video inputs before publishing a replacement library
+
+Regression passed for media including TestDeepR2LastGoodCopy.
