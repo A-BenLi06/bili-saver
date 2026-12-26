@@ -441,6 +441,10 @@ Regression passed for downloader including AssetSelection.
 
 Regression passed for media including AllParts|LastGoodCopy.
 
+## 2026-12-26T20:53:10+08:00 - D15 Use the current part resolver for both immediate reuse and worker recovery
+
+Regression passed for app store including FileRecovery|PersonalDownloadRecovery|SharedFiles.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

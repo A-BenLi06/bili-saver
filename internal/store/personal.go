@@ -159,6 +159,23 @@ func (s *Store) PendingUserDownloads(now int64) ([]DownloadRequest, error) {
 // QueueUserDownload atomically reserves quota AND creates the durable job.
 // Manager calls this while holding its queue lock, then installs the returned ID in memory.
 func (s *Store) QueueUserDownload(id, now int64, complete bool) (int64, string, int, error) {
+	var key string
+	if complete {
+		var bv string
+		if err := s.DB.QueryRow("SELECT bvid FROM user_download_requests WHERE id=?", id).Scan(&bv); err != nil {
+			return 0, "", 0, err
+		}
+		pages, err := s.ListPages(bv)
+		if err != nil {
+			return 0, "", 0, err
+		}
+		if len(pages) > 0 {
+			key, err = s.PartLocalPath(bv, pages[0].Page)
+			if err != nil {
+				return 0, "", 0, err
+			}
+		}
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return 0, "", 0, err
@@ -185,10 +202,7 @@ func (s *Store) QueueUserDownload(id, now int64, complete bool) (int64, string, 
 		return 0, "", 0, nil
 	}
 	if complete {
-		if _, err = tx.Exec(`UPDATE videos SET downloaded=1,
-		 local_path=CASE WHEN local_path='' THEN printf('media/%s/p%d/%s-p%d.mp4',bvid,
-		 (SELECT page FROM pages WHERE bvid=videos.bvid ORDER BY page LIMIT 1),bvid,
-		 (SELECT page FROM pages WHERE bvid=videos.bvid ORDER BY page LIMIT 1)) ELSE local_path END WHERE bvid=?`, bvid); err != nil {
+		if _, err = tx.Exec(`UPDATE videos SET downloaded=1, local_path=? WHERE bvid=?`, key, bvid); err != nil {
 			return 0, "", 0, err
 		}
 		if _, err = tx.Exec(`UPDATE user_download_requests SET next_attempt_at=0 WHERE bvid=? AND state='waiting'`, bvid); err != nil {

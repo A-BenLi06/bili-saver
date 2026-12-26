@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 )
 
 func (a *App) jobUserDownload(ctx context.Context, j *store.Job, progress jobs.ProgressFn) (retErr error) {
@@ -49,17 +48,16 @@ func (a *App) jobUserDownload(ctx context.Context, j *store.Job, progress jobs.P
 			go func() { _ = a.Med.RebuildAllDebounced() }()
 		}
 	} else {
-		v, err := a.St.GetVideo(p.Bvid)
+		pages, err := a.St.ListPages(p.Bvid)
 		if err != nil {
 			return err
 		}
-		local := v.LocalPath
-		if local == "" {
-			pages, err := a.St.ListPages(p.Bvid)
-			if err != nil {
-				return err
-			}
-			local = filepath.ToSlash(filepath.Join("media", p.Bvid, fmt.Sprintf("p%d", pages[0].Page), fmt.Sprintf("%s-p%d.mp4", p.Bvid, pages[0].Page)))
+		if len(pages) == 0 {
+			return store.ErrNotFound
+		}
+		local, err := a.St.PartLocalPath(p.Bvid, pages[0].Page)
+		if err != nil {
+			return err
 		}
 		if err := a.St.SetVideoDownloaded(p.Bvid, local); err != nil {
 			return err
