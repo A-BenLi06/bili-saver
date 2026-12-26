@@ -1,0 +1,117 @@
+package archiveops
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"bili-saver/internal/assets"
+	"bili-saver/internal/store"
+)
+
+func TestDeepR2RestoredLocation(t *testing.T) {
+	root := fixture(t)
+	backup := filepath.Join(t.TempDir(), "backup")
+	if _, err := Backup(t.Context(), root, backup); err != nil {
+		t.Fatal(err)
+	}
+	for _, folder := range []string{"regular archive", "media", "raw"} {
+		t.Run(folder, func(t *testing.T) {
+			dest := filepath.Join(t.TempDir(), folder)
+			if err := Restore(t.Context(), backup, dest); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"media/BVfixture/p1/BVfixture-p1.mp4", "raw/fixture.json.gz"} {
+				a, _, err := assets.Digest(t.Context(), filepath.Join(root, name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				b, _, err := assets.Digest(t.Context(), filepath.Join(dest, name))
+				if err != nil || a != b {
+					t.Fatal("copy mismatch", name, err)
+				}
+			}
+			report, err := Check(t.Context(), dest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			st, err := store.Open(filepath.Join(dest, "bili-saver.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			present := st.VideoFilesPresent(dest, "BVfixture")
+			t.Logf("bytes_equal=true present=%t issues=%v", present, report.Issues)
+			if !present || len(report.Issues) > 0 {
+				t.Error("destination basename changed resolution of portable keys")
+			}
+		})
+	}
+}
+
+func TestDeepR2CoverageCheck(t *testing.T) {
+	for _, mode := range []string{"legacy-complete", "legacy-missing", "indexed-missing", "new-cid"} {
+		t.Run(mode, func(t *testing.T) {
+			root := fixture(t)
+			st, err := store.Open(filepath.Join(root, "bili-saver.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			v, err := st.GetVideo("BVfixture")
+			if err != nil {
+				t.Fatal(err)
+			}
+			v.PagesCount = 2
+			if err := st.UpsertVideo(v); err != nil {
+				t.Fatal(err)
+			}
+			p2 := &store.Page{Bvid: v.Bvid, Cid: 2, Page: 2}
+			if err := st.UpsertPage(p2); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "new-cid" {
+				if err := st.ObservePages(v.Bvid, []*store.Page{{Bvid: v.Bvid, Cid: 1, Page: 1}, p2}, 10); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				p := filepath.Join(root, "media", v.Bvid, "p2", v.Bvid+"-p2.mp4")
+				if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte("part 2"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if mode == "indexed-missing" {
+					svc := assets.Service{Store: st, Root: root}
+					if _, err := svc.IndexLegacy(t.Context(), p, store.Asset{Bvid: v.Bvid, Cid: 2, Role: "video", Origin: "bilibili", Provenance: "fixture"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if !st.VideoFilesPresent(root, v.Bvid) {
+					t.Fatal("legacy baseline")
+				}
+				if mode != "legacy-complete" {
+					if err := os.Rename(p, p+".offline"); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			present := st.VideoFilesPresent(root, v.Bvid)
+			if present != (mode == "legacy-complete") {
+				t.Fatal("incorrect fixture state")
+			}
+			if err := st.Close(); err != nil {
+				t.Fatal(err)
+			}
+			report, err := Check(t.Context(), root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("downloaded=%v present=%v issues=%d", v.Downloaded, present, len(report.Issues))
+			if present != (len(report.Issues) == 0) {
+				t.Error("offline diagnosis disagrees with part availability")
+			}
+		})
+	}
+}

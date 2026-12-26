@@ -1,0 +1,102 @@
+package downloader
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"bili-saver/internal/assets"
+	"bili-saver/internal/biliapi"
+	"bili-saver/internal/config"
+	"bili-saver/internal/store"
+)
+
+func TestDeepR2AssetSelection(t *testing.T) {
+	for _, scenario := range []string{"unchanged", "same-length-corruption", "return-to-first-policy"} {
+		t.Run(scenario, func(t *testing.T) {
+			cfg := config.Defaults()
+			cfg.DataDir = t.TempDir()
+			cfg.Download.Qualities = []string{"720p"}
+			cfg.Normalize()
+			st, err := store.Open(filepath.Join(cfg.DataDir, "archive.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			const id = "BV1Test00001"
+			if err := st.UpsertVideo(&store.Video{Bvid: id, FirstArchivedAt: 1, PagesCount: 1}); err != nil {
+				t.Fatal(err)
+			}
+			page := &store.Page{Bvid: id, Cid: 42, Page: 1}
+			if err := st.UpsertPage(page); err != nil {
+				t.Fatal(err)
+			}
+			if err := st.ObservePages(id, []*store.Page{page}, 1); err != nil {
+				t.Fatal(err)
+			}
+			svc := assets.Service{Store: st, Root: cfg.DataDir}
+			offline := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Error(w, "fixture offline", 503) }))
+			defer offline.Close()
+			api, err := biliapi.New("", 1, "review")
+			if err != nil {
+				t.Fatal(err)
+			}
+			api.SetBase(offline.URL, offline.URL)
+			d := New(st, api, cfg, nil, nil)
+			add := func(body string) *store.Asset {
+				p := filepath.Join(t.TempDir(), "sample.mp4")
+				if err := os.WriteFile(p, []byte(body), 0600); err != nil {
+					t.Fatal(err)
+				}
+				a, err := svc.Import(t.Context(), p, store.Asset{Bvid: id, Cid: 42, Role: "video", Origin: "bilibili", PolicyHash: d.policyHash(), Provenance: "fixture"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return a
+			}
+			first := add("original bytes")
+			if scenario == "same-length-corruption" {
+				if err := os.WriteFile(filepath.Join(cfg.DataDir, first.StorageKey), []byte("modified bytes"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if svc.Verify(t.Context(), first) == nil {
+					t.Fatal("expected failed verification")
+				}
+			}
+			if scenario == "return-to-first-policy" {
+				cfg.Download.Qualities = []string{"1080p"}
+				second := add("alternate bytes")
+				if second.PolicyHash == first.PolicyHash {
+					t.Fatal("distinct policies required")
+				}
+				if err := d.DownloadVideo(t.Context(), id, nil); err != nil {
+					t.Fatal(err)
+				}
+				cfg.Download.Qualities = []string{"720p"}
+			}
+			result := d.DownloadVideo(t.Context(), id, nil)
+			v, err := st.GetVideo(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			selected, err := st.PartLocalPath(id, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var events int
+			if err := st.DB.QueryRow("SELECT count(*) FROM archive_events WHERE event='video.downloaded'").Scan(&events); err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("result=%v downloaded=%t verified=%t projection_first=%t resolver_first=%t events=%d", result, v.Downloaded, svc.Verify(t.Context(), first) == nil, v.LocalPath == first.StorageKey, selected == first.StorageKey, events)
+			if scenario == "same-length-corruption" {
+				if result == nil || events != 0 || v.Downloaded {
+					t.Error("damaged bytes acknowledged as a completed download")
+				}
+			} else if result != nil || !v.Downloaded || selected != first.StorageKey || v.LocalPath != first.StorageKey {
+				t.Error("download policy and playback disagree")
+			}
+		})
+	}
+}

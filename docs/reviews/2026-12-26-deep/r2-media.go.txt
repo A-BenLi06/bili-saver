@@ -1,0 +1,104 @@
+package media
+
+import (
+	"bili-saver/internal/store"
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestDeepR2LastGoodCopy(t *testing.T) {
+	for _, scenario := range []string{"available", "missing", "empty", "manual-edit"} {
+		t.Run(scenario, func(t *testing.T) {
+			b, st, root := setupBridge(t, "movie")
+			mustRebuild(t, b)
+			initial := outputFiles(t, root, ".mp4")
+			if len(initial) != 1 {
+				t.Fatal(initial)
+			}
+			v, err := st.GetVideo("BV1Test00001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := filepath.Join(b.Cfg.DataDir, v.LocalPath)
+			a, err := os.Stat(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			z, err := os.Stat(initial[0])
+			if err != nil || os.SameFile(a, z) {
+				t.Fatal("independent copy required", err)
+			}
+			want, err := os.ReadFile(initial[0])
+			if err != nil || len(want) == 0 {
+				t.Fatal(err)
+			}
+			switch scenario {
+			case "missing", "empty":
+				if err := os.Rename(source, source+".offline"); err != nil {
+					t.Fatal(err)
+				}
+				if scenario == "empty" {
+					if err := os.WriteFile(source, nil, 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			case "manual-edit":
+				want = []byte("independent owner edit")
+				if err := os.WriteFile(initial[0], want, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			res, rebuildErr := b.RebuildAll()
+			got, readErr := os.ReadFile(initial[0])
+			t.Logf("published=%d expected=%d missing=%v result=%+v rebuildErr=%v", len(got), len(want), os.IsNotExist(readErr), res, rebuildErr)
+			if readErr != nil || !bytes.Equal(want, got) {
+				t.Error("independent published copy lost during rebuild")
+			}
+			if scenario == "available" && (rebuildErr != nil || len(res.Errors) != 0) {
+				t.Error("healthy control failed")
+			}
+			if scenario != "available" && rebuildErr == nil && len(res.Errors) == 0 {
+				t.Error("rebuild accepted incomplete or conflicting input")
+			}
+		})
+	}
+}
+
+func TestDeepR2AllParts(t *testing.T) {
+	for _, layout := range []string{"movie", "show"} {
+		t.Run(layout, func(t *testing.T) {
+			b, st, root := setupBridge(t, layout)
+			v, err := st.GetVideo("BV1Test00001")
+			if err != nil {
+				t.Fatal(err)
+			}
+			v.PagesCount = 2
+			if err := st.UpsertVideo(v); err != nil {
+				t.Fatal(err)
+			}
+			for i := 1; i <= 2; i++ {
+				if err := st.UpsertPage(&store.Page{Bvid: v.Bvid, Cid: int64(i), Page: i}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			p2 := filepath.Join(b.Cfg.DataDir, "media", v.Bvid, "p2", v.Bvid+"-p2.mp4")
+			if err := os.MkdirAll(filepath.Dir(p2), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p2, []byte("second part"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if !st.VideoFilesPresent(b.Cfg.DataDir, v.Bvid) {
+				t.Fatal("fixture incomplete")
+			}
+			mustRebuild(t, b)
+			files := outputFiles(t, root, ".mp4")
+			t.Logf("current=2 published=%d", len(files))
+			if len(files) != 2 {
+				t.Error("downloaded extra part omitted")
+			}
+		})
+	}
+}

@@ -350,3 +350,7 @@ The maintained race gate and five acceptance journeys passed. An uncached Go run
 ## 2026-12-26T18:58:47+08:00 - Functional review round 1 of 3
 
 Used local HTTP responses and durable database checks to test whether disappearance, current media identity and once-only retries agree with reported completion. [Round 1](docs/reviews/2026-12-26-deep/round-1.md) records six new findings and further evidence for F1. Each of two overlay runs reproduced seven unexpected outcomes and four passing controls. The maintained python scripts/check.py gate passed. Only review artifacts were added. No operational changes.
+
+## 2026-12-26T19:02:08+08:00 - Functional review round 2 of 3
+
+Compared file availability, policy selection, restoration and media output under controlled source changes. [Round 2](docs/reviews/2026-12-26-deep/round-2.md) records six new findings. Two overlay runs each produced nine unexpected outcomes and seven passing controls. A separate CLI experiment reproduced removal and zero-byte replacement of a 43,441-byte independent copy during rebuild. The healthy control retained identical bytes. The maintained python scripts/check.py gate passed. All operations used isolated fixtures and a temporary executable.
