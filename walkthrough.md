@@ -400,3 +400,7 @@ Regression passed for app including ExplicitDownload.
 ## 2026-12-26T20:51:24+08:00 - D14 Commit subscriber membership and automatic download intent atomically
 
 Regression passed for app including SourceRetry|PersonalFirstScan.
+
+## 2026-12-26T20:51:29+08:00 - D19 Record CLI source membership and personal download intent through the shared store
+
+Regression passed for cli including CLISource/personal.

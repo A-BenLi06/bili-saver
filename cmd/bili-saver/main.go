@@ -303,6 +303,10 @@ func runSync(a *app.App) {
 			continue
 		}
 		for i, bvid := range exp.Bvids {
+			if err := a.St.AttachSourceVideo(src, bvid, src.AutoDownload != -1, 0); err != nil {
+				fmt.Println("保存订阅失败", err)
+				return
+			}
 			if _, err := a.Col.ArchiveVideo(ctx, bvid); err != nil {
 				fmt.Printf("  [%d/%d] %s 失败: %v\n", i+1, len(exp.Bvids), bvid, err)
 			}
