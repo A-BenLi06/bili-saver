@@ -413,7 +413,7 @@ func (s *Store) AddEmbedding(entityType, entityID, model string, vec []float32, 
 	b, _ := json.Marshal(vec)
 	_, err := s.DB.Exec(`INSERT INTO embeddings(entity_type, entity_id, model, dim, vec, origin, created_at)
 		VALUES(?,?,?,?,?,?,?)
-		ON CONFLICT(entity_type, entity_id, model) DO UPDATE SET vec=excluded.vec, dim=excluded.dim`,
+		ON CONFLICT(entity_type, entity_id, model) DO UPDATE SET vec=excluded.vec, dim=excluded.dim, origin=excluded.origin, created_at=excluded.created_at`,
 		entityType, entityID, model, len(vec), b, origin, Now())
 	return err
 }

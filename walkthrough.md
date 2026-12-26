@@ -465,6 +465,10 @@ Regression passed for media server including ScopedRebuild.
 
 Regression passed for biliapi including Buvid.
 
+## 2026-12-26T20:54:16+08:00 - F13 Replace embedding provenance and timestamp together with vector bytes
+
+Regression passed for store including EmbeddingProvenance.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
