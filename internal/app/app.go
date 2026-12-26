@@ -436,7 +436,12 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 				mult = ageFactor(now, v.Pubdate) * activityFactor(recent[bvid])
 			}
 			stats, comments, danmaku, subs := a.duePartsWithMultiplier(src, v, now, mult)
-			if comments || danmaku || subs {
+			if manual && dl && v.Status == "ok" && !comments && !danmaku && !subs && !a.St.VideoFilesPresent(a.Cfg.View().DataDir, bvid) {
+				if _, err := a.Mgr.SubmitPrio("download", map[string]any{"bvid": bvid}, j.Priority); err != nil {
+					return err
+				}
+				archived++
+			} else if comments || danmaku || subs {
 				if _, err := a.Mgr.SubmitPrio("archive", map[string]any{
 					"bvid": bvid, "download": dl, "source_id": src.ID,
 					"refresh_comments": comments, "refresh_danmaku": danmaku, "refresh_subtitles": subs,

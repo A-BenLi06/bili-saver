@@ -392,3 +392,7 @@ Regression passed for collector including PartTransition/next_(0|222).
 ## 2026-12-26T20:50:51+08:00 - F1 Reject incomplete favorites pagination before acknowledging a source
 
 Regression passed for app resolver including PartialOnce|ContradictoryEmpty|OnceRetry/empty.
+
+## 2026-12-26T20:50:55+08:00 - F3 Queue explicit missing downloads independently of metadata freshness
+
+Regression passed for app including ExplicitDownload.
