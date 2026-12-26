@@ -408,3 +408,7 @@ Regression passed for cli including CLISource/personal.
 ## 2026-12-26T20:51:36+08:00 - D20 Acknowledge CLI scans only after successful items and stop completed once sources
 
 Regression passed for cli including CLISource.
+
+## 2026-12-26T20:51:41+08:00 - D06 Use atomic scan completion for scheduled sources including verified empty lists
+
+Regression passed for app including OnceRetry|EmptySource|VisibleFailure.

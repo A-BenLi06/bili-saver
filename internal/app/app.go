@@ -374,7 +374,7 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 	}
 	total := len(res.Bvids)
 	if total == 0 && src.Type != "space" {
-		if err := a.St.SetSourceSynced(src.ID, store.Now()); err != nil {
+		if err := a.St.CompleteSourceScan(src.ID, store.Now()); err != nil {
 			return fmt.Errorf("save source completion: %w", err)
 		}
 		progress(1, "源为空")
@@ -502,18 +502,8 @@ func (a *App) jobSyncSource(ctx context.Context, j *store.Job, progress jobs.Pro
 			}
 		}
 	}
-	if _, err := a.St.DB.Exec(`UPDATE sources SET personal_scanned=1 WHERE id=?`, src.ID); err != nil {
-		return fmt.Errorf("save source scan: %w", err)
-	}
-	if err := a.St.SetSourceSynced(src.ID, store.Now()); err != nil {
+	if err := a.St.CompleteSourceScan(src.ID, store.Now()); err != nil {
 		return fmt.Errorf("save source completion: %w", err)
-	}
-	// 仅一次模式：完成首次同步后自动停止监控
-	if src.SyncMode == "once" {
-		if err := a.St.SetSourceWatch(src.ID, false); err != nil {
-			return fmt.Errorf("finish once-only source: %w", err)
-		}
-		a.Log.Info("仅一次模式：已完成首次同步，停止监控", "source", src.Title)
 	}
 	a.Log.Info("源同步完成", "source", src.Title, "视频数", total, "本轮归档", archived)
 	progress(1, "完成")
