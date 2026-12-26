@@ -76,7 +76,10 @@ func (s *Server) handlePersonalDownload(w http.ResponseWriter, r *http.Request) 
 	if state == "done" {
 		state = "downloaded"
 	} else if state == "waiting" {
-		state = "waiting_quota"
+		// Only quota deferrals have a future deadline with no transfer error.
+		if req.NextAttemptAt > store.Now() && req.Error == "" {
+			state = "waiting_quota"
+		}
 	} else if state == "running" {
 		state = "queued"
 	}

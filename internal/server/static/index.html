@@ -2479,7 +2479,7 @@ async function recognizeInput(seq){
 
 function personalDownloadLabel(v){
   const r=v.download_request;
-  return ({waiting:'等待下载额度',queued:'下载排队中',running:'下载中',failed:'下载失败',cancelled:'已取消'})[r?.state]||(v.downloaded?'已下载':'未下载');
+  return ({waiting:r?.error?'等待重试':r?.next_attempt_at>Date.now()/1000?'等待下载额度':'等待调度',queued:'下载排队中',running:'下载中',failed:'下载失败',cancelled:'已取消'})[r?.state]||(v.downloaded?'已下载':'未下载');
 }
 function personalVideoActions(v){
   const state=v.download_request?.state;
@@ -2675,7 +2675,7 @@ window.syncOne = async (b, el) => {
 };
 window.dlVideo = async (b, el) => {
   try{ const r=await api(`/videos/${b}/download`,{method:'POST'});
-       const text=({waiting_quota:'等待下载额度',downloaded:'已下载',queued:'已加入下载队列'})[r.state]||'已加入下载队列';
+       const text=({waiting:'等待调度',waiting_quota:'等待下载额度',downloaded:'已下载',queued:'已加入下载队列'})[r.state]||'已加入下载队列';
        toast(text+' '+b, 'ok'); if(el){el.disabled=true; el.textContent=text;}
        if(window.ME?.role==='user' && document.getElementById('list')) loadV();
   }catch(e){ toast('下载入队失败：'+e, 'err'); }

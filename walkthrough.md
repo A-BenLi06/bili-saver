@@ -500,3 +500,7 @@ Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
 ## 2026-12-26T20:57:15+08:00 - F14 Compare video embeddings within one deterministic model and rank ties by video ID
 
 Regression passed for app including SimilarityModel.
+
+## 2026-12-26T20:58:01+08:00 - D17 Distinguish quota deferral from shared download waits and retry delays
+
+Regression passed for app server including WaitReason|PersonalEndpoints.
