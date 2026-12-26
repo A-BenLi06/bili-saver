@@ -22,12 +22,13 @@ func Key(root, value string) (string, error) {
 		}
 	}
 	r := strings.TrimSuffix(strings.ReplaceAll(root, "\\", "/"), "/")
-	if strings.HasPrefix(v, r+"/") {
+	portable := strings.HasPrefix(v, "media/") || strings.HasPrefix(v, "raw/") || strings.HasPrefix(v, "derived/")
+	if !portable && strings.HasPrefix(v, r+"/") {
 		v = strings.TrimPrefix(v, r+"/")
 	}
 	v = strings.TrimPrefix(v, "./")
 	base := path.Base(r)
-	if base != "." && strings.HasPrefix(v, base+"/") {
+	if base != "media" && base != "raw" && base != "derived" && base != "." && strings.HasPrefix(v, base+"/") {
 		v = strings.TrimPrefix(v, base+"/")
 	}
 	// Historical absolute paths retain their archive subtree after relocation.

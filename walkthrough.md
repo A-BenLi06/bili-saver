@@ -429,6 +429,10 @@ Regression passed for server including HistoricalCleanup|ArchiveCleanup.
 
 Regression passed for archiveops including CoverageCheck|TestCheck.
 
+## 2026-12-26T20:52:40+08:00 - D10 Preserve portable archive keys when a restore directory has a subtree name
+
+Regression passed for archiveops archivepath including RestoredLocation|TestKey.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
