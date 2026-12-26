@@ -433,6 +433,10 @@ Regression passed for archiveops including CoverageCheck|TestCheck.
 
 Regression passed for archiveops archivepath including RestoredLocation|TestKey.
 
+## 2026-12-26T20:52:45+08:00 - D11 Resolve current parts using the published video quality policy before insertion order
+
+Regression passed for downloader including AssetSelection.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

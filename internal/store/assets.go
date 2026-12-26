@@ -126,7 +126,9 @@ func (s *Store) PartLocalPath(bvid string, number int) (string, error) {
 		if p.Page != number {
 			continue
 		}
-		a, e := s.FindAsset(bvid, p.Cid, "video", "")
+		// Prefer the policy of the published first part over insertion order.
+		a, e := scanAsset(s.DB.QueryRow(`SELECT `+assetCols+` FROM archive_assets WHERE bvid=? AND cid=? AND role='video'
+ORDER BY policy_hash=(SELECT a.policy_hash FROM archive_assets a JOIN videos v ON v.bvid=a.bvid AND v.local_path=a.storage_key WHERE a.bvid=? AND a.role='video' ORDER BY a.id DESC LIMIT 1) DESC,id DESC LIMIT 1`, bvid, p.Cid, bvid))
 		if e == nil {
 			return a.StorageKey, nil
 		}
