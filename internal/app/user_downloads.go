@@ -71,22 +71,5 @@ func (a *App) jobUserDownload(ctx context.Context, j *store.Job, progress jobs.P
 
 // attachSourceVideo records all memberships, including already archived videos.
 func (a *App) attachSourceVideo(src *store.Source, bvid string, auto bool, priority int) error {
-	if _, err := a.St.DB.Exec(`INSERT OR IGNORE INTO source_videos(source_id,bvid) VALUES(?,?)`, src.ID, bvid); err != nil {
-		return err
-	}
-	had, err := a.St.UserHasVideo(src.UserID, bvid)
-	if err != nil {
-		return err
-	}
-	if err = a.St.AddUserVideo(src.UserID, bvid); err != nil {
-		return err
-	}
-	if auto && (!had || src.LastSyncAt == 0) {
-		u, err := a.St.GetUser(src.UserID)
-		if err == nil && u.Role == "user" {
-			_, err = a.St.RequestUserDownload(u.ID, bvid, priority, false)
-			return err
-		}
-	}
-	return nil
+	return a.St.AttachSourceVideo(src, bvid, auto, priority)
 }

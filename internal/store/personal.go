@@ -331,3 +331,33 @@ func (s *Store) ReconcileDownloadRequests() error {
 	}
 	return tx.Commit()
 }
+
+// AttachSourceVideo commits ownership and first-discovery intent together.
+func (s *Store) AttachSourceVideo(src *Source, bvid string, auto bool, priority int) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`INSERT OR IGNORE INTO source_videos(source_id,bvid) VALUES(?,?)`, src.ID, bvid); err != nil {
+		return err
+	}
+	now := Now()
+	result, err := tx.Exec(`INSERT OR IGNORE INTO user_videos(user_id,bvid,created_at) VALUES(?,?,?)`, src.UserID, bvid, now)
+	if err != nil {
+		return err
+	}
+	added, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if auto && (added > 0 || src.LastSyncAt == 0) {
+		_, err = tx.Exec(`INSERT INTO user_download_requests(user_id,bvid,priority,created_at,updated_at)
+ SELECT id,?,?,?,? FROM users WHERE id=? AND role='user'
+ ON CONFLICT(user_id,bvid) DO UPDATE SET priority=MAX(priority,excluded.priority),updated_at=excluded.updated_at`, bvid, priority, now, now, src.UserID)
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

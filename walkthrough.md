@@ -396,3 +396,7 @@ Regression passed for app resolver including PartialOnce|ContradictoryEmpty|Once
 ## 2026-12-26T20:50:55+08:00 - F3 Queue explicit missing downloads independently of metadata freshness
 
 Regression passed for app including ExplicitDownload.
+
+## 2026-12-26T20:51:24+08:00 - D14 Commit subscriber membership and automatic download intent atomically
+
+Regression passed for app including SourceRetry|PersonalFirstScan.
