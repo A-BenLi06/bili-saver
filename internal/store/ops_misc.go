@@ -707,3 +707,9 @@ func (s *Store) SetSourceWatch(id int64, watch bool) error {
 	_, err := s.DB.Exec(`UPDATE sources SET watch=? WHERE id=?`, boolInt(watch), id)
 	return err
 }
+
+// CompleteSourceScan acknowledges the scan and stops a once-only watch in one statement.
+func (s *Store) CompleteSourceScan(id, ts int64) error {
+	_, err := s.DB.Exec(`UPDATE sources SET last_sync_at=?,personal_scanned=1,watch=CASE WHEN sync_mode='once' THEN 0 ELSE watch END WHERE id=?`, ts, id)
+	return err
+}

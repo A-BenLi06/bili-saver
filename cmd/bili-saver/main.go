@@ -302,16 +302,23 @@ func runSync(a *app.App) {
 			fmt.Println("  失败:", err)
 			continue
 		}
+		complete := true
 		for i, bvid := range exp.Bvids {
 			if err := a.St.AttachSourceVideo(src, bvid, src.AutoDownload != -1, 0); err != nil {
 				fmt.Println("保存订阅失败", err)
-				return
+				complete = false
+				continue
 			}
 			if _, err := a.Col.ArchiveVideo(ctx, bvid); err != nil {
 				fmt.Printf("  [%d/%d] %s 失败: %v\n", i+1, len(exp.Bvids), bvid, err)
+				complete = false
 			}
 		}
-		_ = a.St.SetSourceSynced(src.ID, time.Now().Unix())
+		if complete {
+			if err := a.St.CompleteSourceScan(src.ID, time.Now().Unix()); err != nil {
+				fmt.Println("保存同步状态失败", err)
+			}
+		}
 	}
 }
 

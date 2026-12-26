@@ -404,3 +404,7 @@ Regression passed for app including SourceRetry|PersonalFirstScan.
 ## 2026-12-26T20:51:29+08:00 - D19 Record CLI source membership and personal download intent through the shared store
 
 Regression passed for cli including CLISource/personal.
+
+## 2026-12-26T20:51:36+08:00 - D20 Acknowledge CLI scans only after successful items and stop completed once sources
+
+Regression passed for cli including CLISource.
