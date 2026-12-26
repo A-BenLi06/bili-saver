@@ -453,6 +453,10 @@ Regression passed for store including Backoff|DownloadQuota.
 
 Regression passed for app including DeepR3Retry|VisibleFailure.
 
+## 2026-12-26T20:53:57+08:00 - F6 Advance the settings revision atomically when removing a media library
+
+Regression passed for server including DeleteDefaultLibraryRevision.
+
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.

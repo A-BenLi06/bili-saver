@@ -179,8 +179,26 @@ func (s *Store) ListMediaLibraries() ([]*MediaLibrary, error) {
 }
 
 func (s *Store) DeleteMediaLibrary(id int64) error {
-	_, err := s.DB.Exec(`DELETE FROM media_libraries WHERE id=?`, id)
-	return err
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`DELETE FROM media_libraries WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	if _, err = tx.Exec(`UPDATE settings_revision SET revision=revision+1 WHERE id=1`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // EnsureDefaultLibrary 若无任何库且 cfg 指定了 root，则迁移为默认库（向后兼容）。
