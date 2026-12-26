@@ -368,3 +368,7 @@ Regression passed for media including TestDeepR2LastGoodCopy.
 ## 2026-12-26T20:49:49+08:00 - D08 Verify cached asset bytes before reporting a successful download
 
 Regression passed for downloader including AssetSelection/(unchanged|same-length-corruption).
+
+## 2026-12-26T20:49:57+08:00 - D01 Scan past empty interior danmaku segments within the reported duration
+
+Regression passed for collector including SparseSegments.

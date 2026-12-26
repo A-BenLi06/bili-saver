@@ -78,7 +78,7 @@ func (c *Collector) collectDanmaku(ctx context.Context, bvid string, cid int64, 
 			if err := saveElems(elems); err != nil {
 				return total, false, err
 			}
-			if len(elems) == 0 {
+			if len(elems) == 0 && seg*segLenSec >= durationSec {
 				break
 			}
 		}
