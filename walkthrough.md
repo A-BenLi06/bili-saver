@@ -496,3 +496,7 @@ Regression passed for plugin fixtures.
 ## 2026-12-26T20:57:10+08:00 - D09 Avoid reporting the same missing indexed part twice in archive recovery checks
 
 Regression passed for archiveops including RecoveryJourneyTiers|CoverageCheck.
+
+## 2026-12-26T20:57:15+08:00 - F14 Compare video embeddings within one deterministic model and rank ties by video ID
+
+Regression passed for app including SimilarityModel.

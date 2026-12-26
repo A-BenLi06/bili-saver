@@ -1384,7 +1384,18 @@ func (e *simpleErr) Error() string { return e.msg }
 // handleSimilarVideos 基于插件生成的向量做余弦相似检索（联想搜索/关系网数据源）。
 func (s *Server) handleSimilarVideos(w http.ResponseWriter, r *http.Request) {
 	bvid := r.PathValue("bvid")
-	emb, err := s.Deps.St.ListVideoEmbeddings("")
+	model := strings.TrimSpace(r.URL.Query().Get("model"))
+	if model == "" {
+		if err := s.Deps.St.DB.QueryRow(`SELECT COALESCE((SELECT model FROM embeddings WHERE entity_type='video' AND entity_id=? AND model<>'' ORDER BY created_at DESC,id DESC LIMIT 1),'')`, bvid).Scan(&model); err != nil {
+			errJSON(w, 500, err)
+			return
+		}
+	}
+	if model == "" {
+		writeJSON(w, 200, map[string]any{"items": []any{}, "note": "尚无可用向量模型"})
+		return
+	}
+	emb, err := s.Deps.St.ListVideoEmbeddings(model)
 	if err != nil {
 		errJSON(w, 500, err)
 		return
@@ -1394,6 +1405,10 @@ func (s *Server) handleSimilarVideos(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"note": "该视频尚无向量（需要 ai-search 插件生成）", "items": []any{}})
 		return
 	}
+	s.writeVectorMatches(w, bvid, model, base, emb)
+}
+
+func (s *Server) writeVectorMatches(w http.ResponseWriter, bvid, model string, base []float32, emb map[string][]float32) {
 	type item struct {
 		Bvid  string  `json:"bvid"`
 		Title string  `json:"title"`
@@ -1416,7 +1431,12 @@ func (s *Server) handleSimilarVideos(w http.ResponseWriter, r *http.Request) {
 		score := dot / (sqrtF(na) * sqrtF(nb))
 		items = append(items, item{Bvid: id, Score: score})
 	}
-	sort.Slice(items, func(i, j int) bool { return items[i].Score > items[j].Score })
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Score == items[j].Score {
+			return items[i].Bvid < items[j].Bvid
+		}
+		return items[i].Score > items[j].Score
+	})
 	limit := 10
 	out := items[:0]
 	for i, it := range items {
@@ -1428,7 +1448,7 @@ func (s *Server) handleSimilarVideos(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, it)
 	}
-	writeJSON(w, 200, map[string]any{"items": out})
+	writeJSON(w, 200, map[string]any{"items": out, "model": model})
 }
 
 func sqrtF(f float64) float64 { return math.Sqrt(f) }
