@@ -228,13 +228,18 @@ func (c *Collector) SyncSpaceBangumi(ctx context.Context, mid int64) error {
 		num   int
 		label string
 	}{{1, "follow_bangumi"}, {2, "follow_cinema"}} {
+		ids := map[string]bool{}
+		complete := false
+		expected := -1
 		for pn := 1; pn <= 100; pn++ { // 每页 20，100 页硬上限
 			list, err := c.API.SpaceFollowList(ctx, mid, typ.num, pn, ps)
 			if err != nil {
 				return err
 			}
-			if len(list.List) == 0 {
-				break
+			if expected < 0 {
+				expected = list.Total
+			} else if expected != list.Total {
+				return fmt.Errorf("follow total changed during scan")
 			}
 			for _, e := range list.List {
 				p := &store.SpacePost{
@@ -251,10 +256,15 @@ func (c *Collector) SyncSpaceBangumi(ctx context.Context, mid int64) error {
 					return err
 				}
 				seen[p.PostID] = true
+				ids[p.PostID] = true
 			}
-			if len(list.List) < ps {
+			if len(list.List) < ps || len(ids) == expected {
+				complete = len(ids) == expected
 				break
 			}
+		}
+		if !complete {
+			return fmt.Errorf("incomplete follow list %s (%d of %d)", typ.label, len(ids), expected)
 		}
 	}
 	if gone, skipped := c.St.MarkSpacePostsGone(mid, []string{"bangumi"}, seen, true); gone > 0 {

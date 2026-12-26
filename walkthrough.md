@@ -376,3 +376,7 @@ Regression passed for collector including SparseSegments.
 ## 2026-12-26T20:50:13+08:00 - F2 Withhold dynamic disappearance on stalled or empty intermediate pages
 
 Regression passed for collector including UnfinishedDynamicFeed.
+
+## 2026-12-26T20:50:17+08:00 - D03 Require consistent follow totals and distinct season coverage before reconciliation
+
+Regression passed for collector including FollowCoverage.
