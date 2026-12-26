@@ -95,7 +95,7 @@ func (p *archivePlan) readIndex(ctx context.Context, db cleanupReader, j *cleanu
 		}
 	}
 	for _, q := range []struct{ group, query string }{
-		{"video", "SELECT storage_key,id,bvid,max(created_at,verified_at),role FROM archive_assets ORDER BY id"},
+		{"video", "SELECT storage_key,id,CASE WHEN NOT EXISTS(SELECT 1 FROM page_sets WHERE bvid=a.bvid) OR EXISTS(SELECT 1 FROM current_pages WHERE bvid=a.bvid AND cid=a.cid) THEN bvid ELSE '' END,max(created_at,verified_at),role FROM archive_assets a ORDER BY id"},
 		{"video", "SELECT local_path,0,bvid,0,'video' FROM videos WHERE local_path<>'' ORDER BY bvid"},
 		{"raw", "SELECT body_path,id,'',fetched_at,'raw' FROM snapshots ORDER BY id"},
 	} {

@@ -420,3 +420,7 @@ Regression passed for app including DynamicScope.
 ## 2026-12-26T20:52:24+08:00 - D05 Invalidate stale download metadata when current part identities change
 
 Regression passed for collector including PartTransition.
+
+## 2026-12-26T20:52:30+08:00 - F5 Exclude retired CID references from current download invalidation during cleanup
+
+Regression passed for server including HistoricalCleanup|ArchiveCleanup.
