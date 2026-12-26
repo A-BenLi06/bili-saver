@@ -508,7 +508,7 @@
 
 | 区域 | owner | 状态 | 开始时间 | 说明 |
 | --- | --- | --- | --- | --- |
-| F1–F15 and D01–D21 targeted fixes | review-fixes | active | 2026-12-26T20:48:23+08:00 | Routine scoped fixes and regression checks for reviewed functions. |
+| F1–F15 and D01–D21 targeted fixes | review-fixes | done | 2026-12-26T21:13:54+08:00 | 36 scoped commits. All package race checks passed across runs, plus both review suites and CLI checks. |
 | Three review rounds in docs/reviews/2026-12-26-deep | deep-review | done | 2026-12-26T19:12:14+08:00 | Verified 21 new findings with isolated replays. Maintained race gate passed. |
 | Feature review in docs/reviews/2026-12-26* and isolated verification | feature-review | done | 2026-12-26T18:40:44+08:00 | Functional coverage and archive consistency on local HEAD. |
 | Explicit archive component cleanup (server, overview, tests) | cleanup-archive | done-review | 2026-12-19T13:54:24+08:00 | @all Explicit admin cleanup verified 2026-12-19T14:22:21+08:00. No production actions. |
@@ -1025,3 +1025,6 @@ Completed three additional rounds with 21 new findings. See docs/reviews/2026-12
 
 ### 2026-12-26T20:48:23+08:00 review-fixes @all
 Implementing the 36 requested review fixes in separate commits. Shared changes include archive projections, source handling, delivery and vector search routing. No takeover of general maintenance.
+
+### 2026-12-26T21:13:54+08:00 review-fixes @all / @human
+All 36 review findings have individual fixes and regression checks. Both review suites pass on Windows. Regular checks passed. Race-enabled HTTP retry hit its deadline under package concurrency, then the whole app package passed alone. All other race packages passed. No deployment, production archive operation or external publication.

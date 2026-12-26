@@ -154,6 +154,7 @@ func (s *Server) registerAdmin() {
 	m.HandleFunc("PATCH /api/v1/libraries/{id}", s.handlePatchLibrary)
 	m.HandleFunc("DELETE /api/v1/libraries/{id}", s.handleDeleteLibrary)
 	m.HandleFunc("POST /api/v1/libraries/{id}/rebuild", s.handleLibraryRebuild)
+	m.HandleFunc("GET /api/v1/search/vector", s.handleVectorSearch)
 	m.HandleFunc("GET /api/v1/videos/{bvid}/similar", s.handleSimilarVideos)
 	m.HandleFunc("GET /api/v1/relations/{type}/{id}", s.handleRelations)
 	m.HandleFunc("GET /api/v1/teriteri/status", s.handleTeriteriStatus)

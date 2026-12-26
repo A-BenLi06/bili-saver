@@ -504,3 +504,37 @@ Regression passed for app including SimilarityModel.
 ## 2026-12-26T20:58:01+08:00 - D17 Distinguish quota deferral from shared download waits and retry delays
 
 Regression passed for app server including WaitReason|PersonalEndpoints.
+
+## 2026-12-26T20:58:18+08:00 - F15 Expose authenticated text vector search using the configured embedding model
+
+Regression passed for app including VectorQuery|SimilarityModel.
+
+## 2026-12-26T21:13:54+08:00 - Verification of the 36 review fixes
+
+Each local fix from the [initial review](docs/reviews/2026-12-26-functional-review.md) and [three follow-up rounds](docs/reviews/2026-12-26-deep/README.md) has an individual commit and a targeted regression entry above. D09 includes a second check after the full suite exposed duplicate diagnostics for an indexed missing part. The original replay runner now uses the three tests promoted to maintained packages without injecting another copy.
+
+Build, vet, regular Go tests and 21 Python tests passed. The combined race gate timed out in two application journeys on the first run. With GOFLAGS=-p=2 and GOMAXPROCS=3, only TestVisibleFailureHTTPRetryJourney exceeded its deadline. The full app package then passed with race detection in isolation. No race was reported and no timeout or assertion was relaxed. Concurrent timing remains a limitation. All 11 initial Go cases and 52 follow-up cases passed. Six Python example tests, the executable smoke journey and three independent media-copy tests passed. Missing and empty inputs left 43,441 published bytes intact and returned exit code 1. The healthy rebuild returned 0.
+
+The vector query route uses the enabled ai-search provider and its model. Without configuration it reports unavailable with an empty result. A local HTTP provider verified configured search, model isolation and delivery failures. No live account, external model, production dataset, production process or remote repository was used for acceptance. The Windows host reported build 26300. Other platforms and a dedicated Windows 10 22H2 machine were not tested.
+
+### Replay the review checks
+
+From the repository root with the project toolchain, Python, FFmpeg and a C compiler on PATH, run the following in PowerShell 7.
+
+```powershell
+$env:GOFLAGS = '-p=2'
+$env:GOMAXPROCS = '3'
+python scripts/check.py --race
+# Isolate the timing-sensitive application package if needed.
+$env:GOMAXPROCS = '2'
+go test -race -count=1 ./internal/app
+$initial = 'docs/reviews/2026-12-26-evidence'
+$deep = 'docs/reviews/2026-12-26-deep'
+pwsh -NoProfile -File "$initial/replay.ps1"
+foreach ($round in 1,2,3) { pwsh -NoProfile -File "$deep/replay.ps1" -Round $round }
+python -B -X utf8 "$initial/examples.py"
+$exe = Join-Path $env:TEMP ("bili-review-" + [guid]::NewGuid() + ".exe")
+go build -o $exe ./cmd/bili-saver
+python -B -X utf8 "$initial/smoke.py" $exe
+python -B -X utf8 "$deep/copy_recovery.py" $exe
+```
