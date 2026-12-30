@@ -21,29 +21,42 @@ type Service struct {
 }
 
 func Digest(ctx context.Context, p string) (string, int64, error) {
-	return DigestWithBuffer(ctx, p, make([]byte, 256*1024))
+	var digester Digester
+	return digester.Digest(ctx, p)
 }
 
-// DigestWithBuffer uses caller-owned scratch space synchronously. The caller
-// must not share or modify buf until this call returns.
+// Digester computes file checksums sequentially using a reusable read buffer.
+// Its zero value is ready to use. A Digester is not safe for concurrent calls.
+type Digester struct {
+	buf []byte
+}
+
+// DigestWithBuffer reuses the caller's scratch space for one file.
 func DigestWithBuffer(ctx context.Context, p string, buf []byte) (string, int64, error) {
 	if len(buf) == 0 {
 		return "", 0, fmt.Errorf("digest buffer must not be empty")
 	}
+	return (&Digester{buf: buf}).Digest(ctx, p)
+}
+
+func (d *Digester) Digest(ctx context.Context, p string) (string, int64, error) {
 	f, err := os.Open(p)
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
+	if d.buf == nil {
+		d.buf = make([]byte, 256*1024)
+	}
 	var size int64
 	for {
 		if err = ctx.Err(); err != nil {
 			return "", 0, err
 		}
-		n, e := f.Read(buf)
+		n, e := f.Read(d.buf)
 		if n > 0 {
-			h.Write(buf[:n])
+			h.Write(d.buf[:n])
 			size += int64(n)
 		}
 		if e == io.EOF {

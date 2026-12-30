@@ -587,3 +587,7 @@ Open setup for empty archives and keep it available as a collapsed dashboard gui
 ## 2026-12-30T18:50:09.4292144+08:00 — Admin workflow 8/8 — Group settings by workflow and fit all tabs on narrow screens
 
 Group collection, download and media before account and system settings. Replace horizontal scrolling with a responsive grid and add keyboard selection. Chrome verified six panels at 320, 390, 768 and 1366 px, unsaved edits, reset and keyboard selection. The full scripts/check.py gate passed. Final embedded UI smoke covered setup, mocked QR, one-time collection, FFmpeg and per-part details. The fixture omits cover and avatar images. No live Bilibili login, external playback or production restart.
+
+## 2026-12-30T18:55:09.6763984+08:00 — Integrate main histories for v0.1.0
+
+Merged origin/main f275314 into an isolated release branch from 7cc4380. Preserved both benchmark suites and both activity logs. Backup computes a digest during copying and independently verifies staged bytes using shared scratch storage. Retained literal backup path validation and both digest APIs. Archive and asset tests and python scripts/check.py passed. No production or remote changes.
