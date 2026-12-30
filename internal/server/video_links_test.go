@@ -304,3 +304,21 @@ func TestMediaLookupRejectsAuthRedirectAndAmbiguity(t *testing.T) {
 		})
 	}
 }
+
+func TestFileDescriptionUsesCurrentPartAndPath(t *testing.T) {
+	s := linkFixture(t)
+	v, _ := s.Deps.St.GetVideo(linkBVID)
+	pages, _ := s.Deps.St.ListPages(linkBVID)
+	files := s.videoLinks(httptest.NewRequest("GET", "/", nil), v, pages)
+	a := store.Asset{Cid: 1, Role: "video", Origin: "bilibili", StorageKey: v.LocalPath, Variant: "v80-c7-a30280"}
+	old := a
+	old.StorageKey = "media/old.mp4"
+	old.Variant = "v120-c13-a30280"
+	other := old
+	other.Cid = 2
+	other.StorageKey = v.LocalPath
+	s.describeFiles(files, pages, []store.Asset{a, old, other})
+	if !strings.HasPrefix(files[0].Stream, "1080p · AVC") || files[0].Bytes == 0 || files[1].Stream != "" {
+		t.Fatal(files)
+	}
+}

@@ -152,6 +152,33 @@ func (d *Downloader) selectAudio(tracks []biliapi.DashStream) *biliapi.DashStrea
 	return nil
 }
 
+// StreamDescription describes the selected DASH variant recorded at import.
+func StreamDescription(variant string) string {
+	var qn, codec, audio int
+	if _, err := fmt.Sscanf(variant, "v%d-c%d-a%d", &qn, &codec, &audio); err != nil {
+		return ""
+	}
+	video := fmt.Sprintf("QN %d", qn)
+	for name, id := range qualityNames {
+		if id == qn {
+			video = name
+			break
+		}
+	}
+	encoding := map[int]string{7: "AVC", 12: "HEVC", 13: "AV1"}[codec]
+	if encoding == "" {
+		encoding = fmt.Sprintf("Codec %d", codec)
+	}
+	parts := []string{video, encoding}
+	for name, id := range audioQualityNames {
+		if id == audio {
+			parts = append(parts, name)
+			break
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
 // resolveQuality 计算 playurl 请求参数：qn 只是期望提示（DASH 模式下服务器按账号
 // 权限返回全部可用档，实际选流在本地），fnval 决定是否下发 4K/杜比/Hi-Res 能力。
 func (d *Downloader) resolveQuality() (qnHint, fnval int) {

@@ -12,10 +12,13 @@ import (
 
 	"bili-saver/internal/archivepath"
 	"bili-saver/internal/config"
+	"bili-saver/internal/downloader"
 	"bili-saver/internal/store"
 )
 
 type videoFileLink struct {
+	Stream  string            `json:"stream,omitempty"`
+	Bytes   int64             `json:"bytes,omitempty"`
 	Page    int               `json:"page"`
 	Title   string            `json:"title"`
 	Path    string            `json:"path"`
@@ -23,6 +26,41 @@ type videoFileLink struct {
 	CanOpen bool              `json:"can_open"`
 	OpenURL string            `json:"open_url"`
 	Players []videoPlayerLink `json:"players"`
+}
+
+// Match both CID and file, since a part can have several archived versions.
+func (s *Server) describeFiles(files []videoFileLink, pages []*store.Page, assets []store.Asset) {
+	root, err := filepath.Abs(s.Deps.Cfg.View().DataDir)
+	if err != nil {
+		return
+	}
+	type key struct {
+		cid  int64
+		path string
+	}
+	record := make(map[key]string)
+	for _, a := range assets {
+		if a.Role == "video" && a.Origin == "bilibili" {
+			record[key{a.Cid, filepath.Clean(filepath.FromSlash(a.StorageKey))}] = a.Variant
+		}
+	}
+	cids := make(map[int]int64)
+	for _, p := range pages {
+		cids[p.Page] = p.Cid
+	}
+	for i := range files {
+		f := &files[i]
+		if !f.Exists {
+			continue
+		}
+		if st, e := os.Stat(f.Path); e == nil {
+			f.Bytes = st.Size()
+		}
+		rel, e := filepath.Rel(root, f.Path)
+		if e == nil {
+			f.Stream = downloader.StreamDescription(record[key{cids[f.Page], rel}])
+		}
+	}
 }
 
 type videoPlayerLink struct {

@@ -524,12 +524,14 @@ func (s *Server) handleVideoDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	assetRecords, _ := s.Deps.St.Assets(bvid)
+	files := s.videoLinks(r, v, pages)
+	s.describeFiles(files, pages, assetRecords)
 	pageHistory, _ := s.Deps.St.ListPageHistory(bvid)
 	adviceHistory, _ := s.Deps.St.CommentAdviceStats([]string{bvid}, store.Now())
 	writeJSON(w, 200, map[string]any{
 		"video": v, "pages": pages, "stats_history": stats, "collection_status": collectionStatus, "collection_runs": collectionRuns, "assets": assetRecords, "page_history": pageHistory,
 		"media_url": mediaRel, "source": source,
-		"file_links":  s.videoLinks(r, v, pages),
+		"file_links":  files,
 		"sync_advice": store.SuggestCommentSync(v, adviceHistory[bvid], store.Now()),
 		"subtitles":   subs, "tags": tags, "summaries": summaries,
 		"comments": map[string]int{"visible": vis, "deleted": del},

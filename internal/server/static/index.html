@@ -2737,8 +2737,10 @@ function localPathControl(path,canOpen,openURL){
 function videoFileControls(files){
   return (files||[]).map(f=>`<div class="video-file">
     <div class="file-title">P${f.page} · ${esc(f.title||'视频')} ${f.exists?'':'<span class="meta-note">未下载</span>'}</div>
+    ${f.exists?`<div class="meta-note">${esc(f.stream||'未记录画质和编码')}${f.bytes?' · '+fmtBT(f.bytes):''}</div>`:''}
     <div class="file-path">${f.path?localPathControl(f.path,f.can_open,f.open_url):'<span class="meta-note">暂无本地路径</span>'}</div>
     <div class="video-playback-list" role="list" aria-label="P${f.page} 媒体库播放">
+      ${!f.players.length && f.exists?'<span class="meta-note">可从服务器文件位置观看，或<a href="#/settings/media">配置播放站与媒体库</a></span>':''}
       ${f.players.map(p=>`<div class="video-playback-row" role="listitem"><a class="video-playback-main" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(p.name)} · P${f.page}">${msIcon(p.type)}<span class="video-playback-name">${esc(p.name.replace(/ 播放$/,''))}</span><span class="video-playback-hint">播放 P${f.page} ↗</span></a>${p.entry_url?`<a class="video-playback-entry" href="${esc(p.entry_url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(p.name.replace(/ 播放$/,''))} 条目 · P${f.page}">条目 ↗</a>`:''}</div>`).join('')}
     </div></div>`).join('');
 }
@@ -2791,7 +2793,7 @@ window.openArchive = async b => {
       </div>
     </div>
   </div>
-  <div class="sect" id="videoFiles"><h2>文件与播放 <span class="origin">本机路径定位 · 媒体库按分P播放</span></h2>
+  <div class="sect" id="videoFiles"><h2>文件与播放 <span class="origin">服务器文件位置 · 按分 P 查看选流与播放入口</span></h2>
     ${videoFileControls(d.file_links)}
     ${(d.file_links||[]).some(f=>f.exists&&!f.can_open)?'<div class="meta-note">在本机通过 localhost 访问可点击定位；远程访问可复制完整路径。</div>':''}
   </div>
