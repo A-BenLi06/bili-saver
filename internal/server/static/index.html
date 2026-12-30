@@ -1805,6 +1805,15 @@ async function renderDash(m){
   if(!m.isConnected) return;
   m.innerHTML = `
   <div class="pagehead dash-head"><h1>总览</h1><span class="desc">归档规模与系统状态</span></div>
+  <details id="setupGuide" class="sect" ${st.archive.videos===0?'open':''}>
+    <summary style="cursor:pointer;font-weight:600">首次配置与采集</summary>
+    <ol style="padding-left:20px;line-height:1.9;color:var(--sub);overflow-wrap:anywhere">
+      <li><a href="#/settings/bili">连接 B 站账号</a> · ${st.login?'已登录':'未登录。可先采集公开视频，监控 UP 主和核对评论消失需登录'}。控制台密码与 B 站账号相互独立。</li>
+      <li><a href="#/settings/download">确认下载与画质</a> · 默认${cfg.auto_download?'下载视频文件':'仅归档数据'}。<span class="dot ${st.ffmpeg?'ok':'warn'}"></span>${st.ffmpeg?'已找到 FFmpeg':'未找到 FFmpeg。下载前请安装并加入 PATH，或设置 ffmpeg.path 后重启服务'}。</li>
+      <li><a href="#/settings/media">检查保存与观看方式</a> · 服务器数据目录 <code>${esc(cfg.data_dir)}</code>。${cfg.media_enabled?'媒体库输出目录 <code>'+esc(cfg.media_root)+'</code>':'未启用媒体库输出，仍可在归档详情查看服务器文件位置'}。</li>
+      <li><a href="#/add">开始采集</a> · 粘贴 BV 号或链接，选择仅本次归档或持续监控。提交后可在 <a href="#/jobs">任务</a> 查看进度，在 <a href="#/videos">归档项目</a> 查看结果。</li>
+    </ol>
+  </details>
   <div class="sect"><h2>归档规模</h2>
     <div class="statrow">
       <div class="stat"><div class="num">${st.archive.videos}</div><div class="lab">视频</div></div>
@@ -1816,11 +1825,6 @@ async function renderDash(m){
       <div class="stat"><div class="num">${st.sources}</div><div class="lab">监控源</div></div>
     </div>
   </div>
-  ${st.archive.videos===0?`<div class="sect"><h2>快速开始</h2><ol style="padding-left:20px;line-height:2;color:var(--sub);font-size:13.5px">
-    <li>到 <a href="#" onclick="switchPage('add');return false">采集</a> 页粘贴一个视频链接或收藏夹，选择同步策略后提交</li>
-    <li>在 <a href="#" onclick="switchPage('jobs');return false">任务</a> 页观察归档进度</li>
-    <li>建议到 <a href="#/settings/bili" onclick="switchPage('settings/bili');return false">设置 → B站账号</a> 扫码登录：解锁 UP 主源与评论消失检测</li>
-  </ol></div>`:''}
   <div class="sect"><h2>实时</h2>
     <div class="statrow" id="liveRow">
       <div class="stat"><div class="num ratenum" id="lvDl">—</div><div class="lab">下载速率 <span class="meta-note" id="lvDlT"></span></div></div>
@@ -1868,7 +1872,7 @@ async function renderDash(m){
   <div class="sect"><h2>系统</h2>
     <dl class="kv">
       <dt>B 站登录</dt><dd>${st.login?'<span class="dot ok"></span>已登录':'<span class="dot warn"></span>未登录 — 评论消失检测需要登录（账号页扫码）'}</dd>
-      <dt>ffmpeg</dt><dd>${st.ffmpeg?'<span class="dot ok"></span>可用':'<span class="dot err"></span>不可用'}</dd>
+      <dt>FFmpeg</dt><dd>${st.ffmpeg?'<span class="dot ok"></span>已找到':'<span class="dot err"></span>未找到'}</dd>
     </dl>
   </div>
   <div class="sect"><h2>源健康</h2><div id="srcHealth"><span class="meta-note">加载中…</span></div></div>
@@ -4441,7 +4445,7 @@ async function renderSettings(m){
     <span class="spacer"></span><div class="actions" id="stRuntimeActions">
     <span id="stDirty" class="meta-note" style="display:none;color:var(--warn)"></span>
     <span class="spacer"></span>
-    <a class="btn" href="/static/guide.html">Setup, export & migration</a>
+    <a class="btn" href="/static/guide.html">配置、导出与迁移指南</a>
     <button class="btn" id="stReset" style="display:none">放弃更改</button>
     <button class="btn primary" id="stSave" disabled>保存全部设置</button>
     </div>
@@ -4797,7 +4801,7 @@ function renderLoginView(m){
       <div id="lgErr" class="auth-err"><span>⚠</span><span id="lgErrMsg"></span></div>
     </form>
     <div class="auth-note">
-      Initial administrator credentials are stored in the archive’s private <code>credentials.json</code> file.
+      首次登录请查看服务器数据目录下的 <code>credentials.json</code>，使用其中的控制台管理员凭据。
     </div>
   </div>`;
 

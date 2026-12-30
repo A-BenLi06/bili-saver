@@ -13,6 +13,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"os/exec"
 	"reflect"
 
 	"bili-saver/internal/metrics"
@@ -205,8 +206,8 @@ func (s *Server) handleStats(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) ffmpegOK() bool {
-	// 简单探测：能拿到路径即可（下载失败会再报错）
-	return s.Deps.Dl != nil
+	_, err := exec.LookPath(s.Deps.Cfg.View().FFmpegPath())
+	return err == nil
 }
 
 // ---- 添加源 / 直接归档 ----

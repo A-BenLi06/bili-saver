@@ -579,3 +579,7 @@ Use batched video timestamps in the admin source list without changing when a sc
 ## 2026-12-30T18:46:25.7073281+08:00 — Admin workflow 6/8 — Show per-part stream details, file size and playback options
 
 Match Bilibili asset records to current CID and storage path, show selection metadata separately from measured bytes, and offer setup when no player is configured. Chrome verified both parts with simulated stream IDs and real merged files. Server and downloader tests cover legacy and unrelated assets.
+
+## 2026-12-30T18:47:25.8205997+08:00 — Admin workflow 7/8 — Guide administrators through first setup and verify the FFmpeg path
+
+Open setup for empty archives and keep it available as a collapsed dashboard guide after collection. Use actual account, media and download settings. Look up the configured FFmpeg executable without executing it. Chrome verified navigation and before/after states, and Go tests covered missing and existing paths.

@@ -322,3 +322,19 @@ func TestFileDescriptionUsesCurrentPartAndPath(t *testing.T) {
 		t.Fatal(files)
 	}
 }
+
+func TestSetupChecksConfiguredFFmpegPath(t *testing.T) {
+	s := linkFixture(t)
+	s.Deps.Cfg.FFmpeg.Path = filepath.Join(t.TempDir(), "missing-ffmpeg")
+	if s.ffmpegOK() {
+		t.Fatal("nonexistent executable reported as installed")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Deps.Cfg.FFmpeg.Path = exe
+	if !s.ffmpegOK() {
+		t.Fatal("configured executable not found")
+	}
+}
