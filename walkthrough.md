@@ -559,3 +559,7 @@ Verification included python scripts/check.py --race, the standard gate and a fr
 ## 2026-12-30T18:39:26.7699436+08:00 — Admin workflow 1/8 — Inherit the global download setting when adding an archive
 
 Omit the download override by default so future source scans also follow global policy. Explicit choices reset after submission. Chrome with isolated upstream verified metadata only with the global switch off and real two-part download with explicit opt-in. Server tests passed.
+
+## 2026-12-30T18:40:12.3299697+08:00 — Admin workflow 2/8 — Unify one-time and recurring collection controls
+
+Use one mode for monitoring and payload generation. Hide and omit stale interval values for one-time scans. Browser verified archived metadata with watch=false and mode once, then recurring with a 90-minute interval. Server tests passed.

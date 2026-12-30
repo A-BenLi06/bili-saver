@@ -2357,7 +2357,8 @@ function renderAdd(m){
       <div id="baseOpts" style="display:none;gap:28px;flex-wrap:wrap">
         <div class="field"><label for="dl" id="dlLabel">下载视频文件</label>
           <select id="dl"><option value="inherit">跟随全局设置</option><option value="on">下载视频文件</option><option value="off">仅归档数据</option></select></div>
-        <label class="check fcheck"><span class="switch"><input type="checkbox" id="watch" checked><i></i></span><span id="watchLabel"></span></label>
+        <div class="field"><label for="syncMode">归档方式</label>
+          <select id="syncMode"><option value="interval">持续监控</option><option value="once">仅本次归档</option></select></div>
       </div>
       <div id="spaceOpts" style="display:none">
         <div class="field"><label>UP主归档范围（默认全部）</label>
@@ -2371,15 +2372,15 @@ function renderAdd(m){
           <span class="hint">动态视频=动态里发布的稿件；传统专栏仅当以动态/图文形式存在时可被归档</span></div>
       </div>
       <div id="typeOpts" style="display:none">
+        <div id="syncIntervals">
         <div class="inline">
-          <div class="field"><label>同步模式</label>
-            <select id="syncMode"><option value="interval">周期同步</option><option value="once">仅一次</option></select></div>
           <div class="field"><label>主刷新间隔（分）</label><input type="number" id="ivMain" value="0" min="0"><span class="hint">0 = 全局默认</span></div>
         </div>
         <div class="inline">
           <div class="field"><label>评论间隔（分）</label><input type="number" id="ivCmt" value="0" min="-1"><span class="hint">-1 = 从不 · 0 = 跟随主间隔</span></div>
           <div class="field"><label>弹幕间隔（分）</label><input type="number" id="ivDm" value="0" min="-1"></div>
           <div class="field"><label>字幕间隔（分）</label><input type="number" id="ivSub" value="0" min="-1"></div>
+        </div>
         </div>
         <div class="meta-note" id="syncHint" style="margin-top:-4px;line-height:1.7"></div>
       </div>
@@ -2398,11 +2399,12 @@ function renderAdd(m){
   $('#go').onclick = async () => {
     const v=$('#inp').value.trim(); if(!v) return;
     const out=$('#out'); out.style.display='block'; out.textContent='提交中…';
+    const mode=$('#syncMode').value, recurring=mode==='interval';
     const submit = confirmHot => api('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        input:v, download:({on:true,off:false})[$('#dl').value], watch:$('#watch')?.checked,
-        sync_mode:$('#syncMode')?.value||'interval', interval_minutes:+($('#ivMain')?.value)||0,
-        interval_comments:+($('#ivCmt')?.value)||0, interval_danmaku:+($('#ivDm')?.value)||0,
-        interval_subtitles:+($('#ivSub')?.value)||0, confirm_hot:confirmHot,
+        input:v, download:({on:true,off:false})[$('#dl').value], watch:recurring, sync_mode:mode,
+        ...(recurring ? {interval_minutes:+$('#ivMain').value, interval_comments:+$('#ivCmt').value,
+          interval_danmaku:+$('#ivDm').value, interval_subtitles:+$('#ivSub').value} : {}),
+        confirm_hot:confirmHot,
         space_scope:$('#spaceOpts').style.display!=='none'?scopeChecked('#spaceOpts'):undefined})});
     try{
       let r=await submit(false);
@@ -2426,9 +2428,6 @@ function renderAdd(m){
     }
   };
 }
-const WATCH_LABELS = {
-  video:'跟踪该视频（周期重同步检测消失）', space:'持续监控（新投稿自动归档，需登录）',
-  favlist:'持续监控（新收藏自动归档）', season:'持续监控（合集更新自动归档）', series:'持续监控（系列更新自动归档）' };
 const DL_LABELS = {
   video:'下载视频文件', space:'新视频自动下载（触发器）', favlist:'新视频自动下载（触发器）',
   season:'新视频自动下载（触发器）', series:'新视频自动下载（触发器）' };
@@ -2448,14 +2447,15 @@ function syncHintText(type, mode){
 function updateSyncHint(){
   const el=$('#syncHint'); if(!el||!curType) return;
   const mode=$('#syncMode')?.value||'interval';
+  $('#syncIntervals').hidden=mode==='once';
+  $('#dlLabel').textContent=mode==='once'?'下载视频文件':(DL_LABELS[curType]||'下载视频文件');
   el.textContent=syncHintText(curType, mode);
   el.style.color=(curType!=='video'&&mode==='once')?'var(--warn)':'';
 }
 function showTypeUI(type){
   curType=type;
   $('#baseOpts').style.display='flex';
-  $('#watchLabel').textContent=WATCH_LABELS[type]||'监控';
-  $('#dlLabel').textContent=DL_LABELS[type]||'下载视频文件';
+
   $('#typeOpts').style.display='block';
   $('#spaceOpts').style.display=type==='space'?'block':'none';
   if(type==='space') document.querySelectorAll('#spaceOpts .spScope').forEach(x=>x.checked=true);
