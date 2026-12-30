@@ -105,14 +105,14 @@ func (s *Server) registerAdmin() {
 	m.HandleFunc("POST /api/v1/account/avatar", s.handleAccountAvatar)
 	m.HandleFunc("DELETE /api/v1/account/avatar", s.handleAccountAvatar)
 	m.HandleFunc("POST /api/v1/account/password", s.handleAccountPassword)
-	m.HandleFunc("GET /api/v1/users", s.handleListUsers)
-	m.HandleFunc("POST /api/v1/users", s.handleCreateUser)
-	m.HandleFunc("PATCH /api/v1/users/{id}", s.handlePatchUser)
-	m.HandleFunc("DELETE /api/v1/users/{id}", s.handleDeleteUser)
-	m.HandleFunc("GET /api/v1/tiers", s.handleListTiers)
-	m.HandleFunc("POST /api/v1/tiers", s.handleUpsertTier)
-	m.HandleFunc("PATCH /api/v1/tiers/{id}", s.handleUpsertTier)
-	m.HandleFunc("DELETE /api/v1/tiers/{id}", s.handleDeleteTier)
+	m.HandleFunc("GET /api/v1/users", s.multiUserOnly(s.handleListUsers))
+	m.HandleFunc("POST /api/v1/users", s.multiUserOnly(s.handleCreateUser))
+	m.HandleFunc("PATCH /api/v1/users/{id}", s.multiUserOnly(s.handlePatchUser))
+	m.HandleFunc("DELETE /api/v1/users/{id}", s.multiUserOnly(s.handleDeleteUser))
+	m.HandleFunc("GET /api/v1/tiers", s.multiUserOnly(s.handleListTiers))
+	m.HandleFunc("POST /api/v1/tiers", s.multiUserOnly(s.handleUpsertTier))
+	m.HandleFunc("PATCH /api/v1/tiers/{id}", s.multiUserOnly(s.handleUpsertTier))
+	m.HandleFunc("DELETE /api/v1/tiers/{id}", s.multiUserOnly(s.handleDeleteTier))
 	m.HandleFunc("GET /api/v1/logs", s.handleLogs)
 	m.HandleFunc("GET /api/v1/logs/export", s.handleLogsExport)
 	m.HandleFunc("GET /api/v1/sources/{id}/posts", s.handleSourcePosts)
@@ -749,9 +749,10 @@ func configPayload(c *config.Config) map[string]any {
 		"concurrency":     c.Download.Concurrency,
 		"segments":        c.Download.Segments,
 		"allow_av1":       c.Download.AllowAV1, "allow_4k": c.Download.Allow4K,
-		"auto_download":    c.Download.AutoDownload,
-		"download_danmaku": c.Download.DownloadDanmaku,
-		"comments_max":     c.Collector.CommentsMax, "sub_replies_max": c.Collector.SubRepliesMax,
+		"multi_user_enabled": c.Admin.MultiUserEnabled,
+		"auto_download":      c.Download.AutoDownload,
+		"download_danmaku":   c.Download.DownloadDanmaku,
+		"comments_max":       c.Collector.CommentsMax, "sub_replies_max": c.Collector.SubRepliesMax,
 		"full_resync_comments": c.Collector.FullResyncComments,
 		"avatar_scope":         c.Collector.AvatarScope,
 		"comment_concurrency":  c.Collector.CommentConcurrency,
@@ -892,6 +893,9 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.HotVideoReplies != nil {
 			c.Collector.HotVideoReplies = *req.HotVideoReplies
+		}
+		if req.MultiUserEnabled != nil {
+			c.Admin.MultiUserEnabled = *req.MultiUserEnabled
 		}
 		if req.AutoDownload != nil {
 			c.Download.AutoDownload = *req.AutoDownload
@@ -1606,6 +1610,10 @@ func (s *Server) handleJobRetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if j.Type == "user_download" {
+		if !s.Deps.Cfg.View().Admin.MultiUserEnabled {
+			errJSON(w, 403, errStr("多用户功能已关闭，无法重试用户下载"))
+			return
+		}
 		var payload struct {
 			RequestID int64 `json:"request_id"`
 		}
@@ -1888,6 +1896,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, 401, errStr("用户名或密码错误"))
 		return
 	}
+	if u.Role == "user" && !s.Deps.Cfg.View().Admin.MultiUserEnabled {
+		errJSON(w, 403, errStr("多用户功能已关闭，仅管理员可登录"))
+		return
+	}
 	token, err := s.Deps.St.CreateSession(u.ID)
 	if err != nil {
 		errJSON(w, 500, err)
@@ -1916,7 +1928,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, 401, errStr("未登录"))
 		return
 	}
-	out := map[string]any{"username": au.Name, "role": au.Role}
+	out := map[string]any{"username": au.Name, "role": au.Role, "multi_user_enabled": s.Deps.Cfg.View().Admin.MultiUserEnabled}
 	if u, err := s.Deps.St.GetUser(au.ID); err == nil {
 		out["user_id"] = u.ID
 		out["uid"] = u.ID

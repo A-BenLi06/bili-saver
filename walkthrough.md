@@ -538,3 +538,20 @@ go build -o $exe ./cmd/bili-saver
 python -B -X utf8 "$initial/smoke.py" $exe
 python -B -X utf8 "$deep/copy_recovery.py" $exe
 ```
+
+## 2026-12-30T18:37:36.9118806+08:00 — Administrator-only console and multi-user alpha
+
+The new admin.multi_user_enabled flag defaults to false, including on upgrades without an explicit value. Settings → System exposes the live switch. The console hides membership controls, shows the full archive and rejects ordinary logins and existing ordinary sessions while disabled. The login endpoint still accepts administrator credentials from a browser with an old member cookie. Tokens, administrator accounts and Bilibili profiles remain independent.
+
+The scheduler checks source ownership once per owner per tick, keeps administrator and unowned sources active and leaves personal requests pending. Existing queued tasks can complete. Re-enabling restores access to retained state and resumes scheduling. No migration or data removal is needed.
+
+### Administrator journey review
+
+1. Sign in with the console bootstrap credentials, then connect Bilibili in Settings when needed. The two identities serve different purposes. The initial sign-in instructions are English on a Chinese screen. The mobile settings tabs require horizontal scrolling to find System.
+2. Configure download preferences and media output. The most important outstanding issue is that Add preselects download even with global automatic downloads disabled. The test archived both parts and fetched both streams. Default the form to the saved policy and distinguish an explicit override from inheritance.
+3. Paste a BV and choose the archive scope. Turning tracking off still shows periodic synchronization controls and explanatory text. Consolidate the choice into once or recurring and only show intervals for recurring work. Turning both tracking and download off produced a paused source, archived metadata and an available manual download action.
+4. Inspect Jobs, Archive and Sources. A successful first archive had a video file and a completed job while the source still showed no last sync. Differentiate initial archive time from scheduled refresh. Show a direct link from completion to the archived item and identify the configured library or playback destination.
+
+These observations document the remaining administrator workflow. The alpha switch does not change collection defaults or playback behavior.
+
+Verification included python scripts/check.py --race, the standard gate and a fresh server race run after the stale-cookie login fix. Isolated Chrome checks at 1366×900 and 390×844 used a temporary database, simulated Bilibili responses and real local media processing. Both test services exited successfully. Live Bilibili, external playback and production deployment were outside the drill.

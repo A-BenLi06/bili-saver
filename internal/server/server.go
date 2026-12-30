@@ -182,6 +182,16 @@ func userAllowed(method, path string) bool {
 	return false
 }
 
+func (s *Server) multiUserOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !s.Deps.Cfg.View().Admin.MultiUserEnabled {
+			errJSON(w, 403, errStr("请先在系统环境中启用多用户功能（alpha）"))
+			return
+		}
+		next(w, r)
+	}
+}
+
 // auth 统一鉴权：Bearer admin.token（管理员，兼容脚本）→ 会话 cookie（多用户）→
 // 匿名仅放行登录端点；user 角色按白名单限流，其余端点 403。
 func (s *Server) auth(next http.Handler) http.Handler {
@@ -216,14 +226,19 @@ func (s *Server) auth(next http.Handler) http.Handler {
 				}
 			}
 		}
+		// A stale ordinary session must not prevent signing in as an administrator.
+		if r.URL.Path == "/api/v1/auth/login" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if au.Role == "" {
-			if r.URL.Path == "/api/v1/auth/login" {
-				next.ServeHTTP(w, r)
-				return
-			}
 			w.Header().Set("Content-Type", "application/json; charset=utf-8")
 			w.WriteHeader(http.StatusUnauthorized)
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": "unauthorized"})
+			return
+		}
+		if au.Role == "user" && !s.Deps.Cfg.View().Admin.MultiUserEnabled && r.URL.Path != "/api/v1/auth/logout" {
+			errJSON(w, 401, errStr("多用户功能已关闭，仅管理员可登录"))
 			return
 		}
 		if au.Role == "user" && !userAllowed(r.Method, r.URL.Path) {

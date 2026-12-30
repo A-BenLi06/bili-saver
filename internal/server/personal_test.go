@@ -21,6 +21,7 @@ func TestPersonalEndpointsIsolationAndTeriteriPublic(t *testing.T) {
 	}
 	defer st.Close()
 	cfg := config.Defaults()
+	cfg.Admin.MultiUserEnabled = true
 	cfg.DataDir = t.TempDir()
 	cfg.Normalize()
 	cfg.Admin.Token = "test-admin"
@@ -157,4 +158,65 @@ func TestPersonalEndpointsIsolationAndTeriteriPublic(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "waiting_quota") {
 		t.Fatal(w.Code, w.Body.String())
 	}
+}
+
+func TestMultiUserOptIn(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "solo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Normalize()
+	cfg.Admin.Token = "test-admin"
+	u, err := st.CreateUser("member", "password", "user", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.CreateUser("solo-owner", "password", "admin", 1); err != nil {
+		t.Fatal(err)
+	}
+	session, err := st.CreateSession(u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(Deps{Cfg: cfg, St: st}).Handler()
+	check := func(method, path, body, auth string, want int) {
+		t.Helper()
+		r := httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if auth == "user" {
+			r.AddCookie(&http.Cookie{Name: "bs_sess", Value: session})
+		} else if auth == "admin" {
+			r.Header.Set("Authorization", "Bearer test-admin")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s: got %d, want %d: %s", method, path, w.Code, want, w.Body)
+		}
+	}
+	const login = `{"username":"member","password":"password"}`
+	closed := func() {
+		check("GET", "auth/me", "", "admin", 200)
+		check("GET", "auth/me", "", "user", 401)
+		check("POST", "auth/login", login, "", 403)
+		check("GET", "users", "", "admin", 403)
+		check("POST", "tiers", "{}", "admin", 403)
+	}
+	closed()
+	check("PATCH", "config", `{"multi_user_enabled":true}`, "admin", 200)
+	check("GET", "auth/me", "", "user", 200)
+	check("POST", "auth/login", login, "", 200)
+	check("GET", "users", "", "admin", 200)
+	check("GET", "tiers", "", "user", 403)
+	values, _, err := st.RuntimeSettings()
+	if err != nil || string(values["admin.multi_user_enabled"]) != "true" {
+		t.Fatal(values, err)
+	}
+	check("PATCH", "config", `{"multi_user_enabled":false}`, "admin", 200)
+	closed()
+	check("POST", "auth/login", `{"username":"solo-owner","password":"password"}`, "user", 200)
+	check("POST", "auth/logout", "", "user", 200)
 }

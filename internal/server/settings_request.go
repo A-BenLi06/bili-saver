@@ -6,6 +6,7 @@ import (
 )
 
 type settingsRequest struct {
+	MultiUserEnabled   *bool               `json:"multi_user_enabled" setting:"admin.multi_user_enabled"`
 	StallMinutes       *int                `json:"stall_minutes" setting:"queue.stall_minutes"`
 	SyncDefaultMinutes *int                `json:"sync_default_minutes" setting:"collector.sync_default_minutes"`
 	StatsResyncHours   *int                `json:"stats_resync_hours" setting:"collector.stats_resync_hours"`

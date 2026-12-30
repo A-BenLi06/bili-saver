@@ -384,8 +384,11 @@ func (s *Scheduler) Run(ctx context.Context) {
 }
 
 func (s *Scheduler) tick(ctx context.Context) {
-	if err := s.Mgr.PumpUserDownloads(s.Cfg.View().DataDir); err != nil {
-		s.Log.Warn("用户下载队列调度失败", "err", err)
+	cfg := s.Cfg.View()
+	if cfg.Admin.MultiUserEnabled {
+		if err := s.Mgr.PumpUserDownloads(cfg.DataDir); err != nil {
+			s.Log.Warn("用户下载队列调度失败", "err", err)
+		}
 	}
 	s.pruneJobsIfDue()
 	if s.Cfg.View().Collector.AdaptiveSync {
@@ -397,9 +400,24 @@ func (s *Scheduler) tick(ctx context.Context) {
 		return
 	}
 	backoffs := s.sourceBackoffs()
+	adminOwners := make(map[int64]bool)
 	for _, src := range due {
 		if ctx.Err() != nil {
 			return
+		}
+		if !cfg.Admin.MultiUserEnabled && src.UserID != 0 {
+			admin, known := adminOwners[src.UserID]
+			if !known {
+				owner, err := s.St.GetUser(src.UserID)
+				if err != nil {
+					s.Log.Warn("无法确认监控源所属账号，跳过本轮", "user_id", src.UserID, "err", err)
+				}
+				admin = err == nil && owner.Role == "admin"
+				adminOwners[src.UserID] = admin
+			}
+			if !admin {
+				continue
+			}
 		}
 		if s.sourceBlocked(backoffs[src.ID], store.Now()) {
 			s.Log.Info("源 sync_source 连续失败，退避跳过本轮", "source", src.Title, "type", src.Type)

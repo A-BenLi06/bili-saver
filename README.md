@@ -175,6 +175,8 @@ python scripts/check.py
 
 MIT
 
+The console defaults to administrator-only access, including upgrades with no explicit setting. To restore ordinary accounts, enable **多用户（alpha）** under **设置 → 系统环境** and save. The YAML default is `admin.multi_user_enabled: false`. Saved runtime settings take precedence over YAML, and `BILI_SAVER_ADMIN_MULTI_USER_ENABLED` overrides both. Disabling the feature blocks ordinary console sessions and pauses automatic scheduling for their sources and pending downloads. Existing accounts, archives and requests remain available when re-enabled. Already queued work can finish. Administrator accounts, API tokens, Bilibili logins and playback services are independent of this switch.
+
 Initial console and playback credentials are generated into `<data_dir>/credentials.json` when the application first starts. Upgrades rotate the recognized legacy `admin / bili-saver` console seed; custom user passwords are preserved. Generated credential/config files use a protected owner/SYSTEM Windows ACL or owner-only Unix permissions. Restrict the archive directory itself to its owner. Keep this file and full backups private. Startup paths are resolved relative to the selected configuration file, so starting the same config from another working directory uses the same archive.
 
 Verified private backup, restore, relocation and content catalog commands are documented in [archive recovery](docs/archive-recovery.md).

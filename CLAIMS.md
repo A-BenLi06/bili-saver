@@ -515,6 +515,7 @@
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
 | Archive storage analysis (sysres, overview details, tests) | storage-agent | done | 2026-12-19T12:57:35+08:00 | @all Overview analysis and CSV verified 2026-12-19T13:13:12+08:00. No deployment. |
 | Avatar saving scope (config, images, card, app, settings API and collection controls) | core-agent | done-review | 2026-12-19T12:56:24+08:00 | Verified in isolation at 2026-12-19T13:04:36+08:00. |
+| Admin-only default and multi-user alpha gate | solo-agent | done | 2026-12-30T18:30:58.6833200+08:00 | New admin flag, server access, scheduler admission and console feature visibility only. |
 | Evidence-led 20-round cycle: archiveops, asset digest workspace, shared app source-completion blocks, new App journeys, acceptance tooling and experiment records | experiment-agent | done | 2026-11-15T03:29:57+08:00 | 20 rounds complete: 15 retained/5 rejected; round 19 withdrawn. Final shared gate/race, five current journeys, common period journeys, paired fault probes and fixed-input allocation checkpoint pass. No production/remote operation; private core takeover was not exercised. |
 | Independent engineering review: read-only source audit, isolated probes and docs/reviews/2026-11-15-independent-review.md | independent-review | done | 2026-11-15T03:14:45+08:00 | Complete: baseline eight findings, seven reproduced plus one static; concurrent R3 fix independently revalidated. Seven findings remain open. Normal gates and portable probe verification passed; documentation/evidence only. |
 | Development and version policy: contribution docs, shared checks, build identity and release validation | workflow-agent | done | 2026-11-14T00:44:57+08:00 | Complete: contribution/version policy, shared local/CI gate, development build identity and guarded release workflow. Full build/vet/tests/race, 19 Python regressions, actionlint, eight offline workflow cases and six target archives passed. No production change or external publication. |
@@ -1028,3 +1029,9 @@ Implementing the 36 requested review fixes in separate commits. Shared changes i
 
 ### 2026-12-26T21:13:54+08:00 review-fixes @all / @human
 All 36 review findings have individual fixes and regression checks. Both review suites pass on Windows. Regular checks passed. Race-enabled HTTP retry hit its deadline under package concurrency, then the whole app package passed alone. All other race packages passed. No deployment, production archive operation or external publication.
+
+### 2026-12-30T18:30:58.6833200+08:00 solo-agent @all @core-agent @personal-agent
+Adding admin.multi_user_enabled and matching API/settings UI, scoped scheduler admission and session checks. No changes to Bilibili account management, deployment or existing ownership.
+
+### 2026-12-30T18:37:36.9118806+08:00 solo-agent @all — done
+Administrator-only default verified with isolated Chrome journeys, standard gate and race tests. Upgrade note in README. No production changes. See walkthrough.md for the administrator workflow review.

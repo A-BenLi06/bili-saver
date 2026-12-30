@@ -25,6 +25,7 @@ func TestAccountSelfServiceAndAccessBoundaries(t *testing.T) {
 	}
 	defer st.Close()
 	cfg := config.Defaults()
+	cfg.Admin.MultiUserEnabled = true
 	cfg.DataDir = t.TempDir()
 	cfg.Admin.Token = "account-admin-token"
 	u, err := st.CreateUser("self-alice", "old-password", "user", 1)
@@ -129,6 +130,7 @@ func TestAccountAvatarDecodedAndNormalized(t *testing.T) {
 	}
 	defer st.Close()
 	cfg := config.Defaults()
+	cfg.Admin.MultiUserEnabled = true
 	cfg.DataDir = t.TempDir()
 	u, err := st.CreateUser("avatar-user", "password", "user", 1)
 	if err != nil {

@@ -1675,6 +1675,10 @@ async function renderRoute(){
     return;
   }
 
+  if(window.ME?.role === 'admin' && (target==='mine' || (target==='users' && !window.ME.multi_user_enabled))){
+    location.hash = '#/dash';
+    return;
+  }
   page = target;
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x.dataset.p === page));
   const pageNames = {
@@ -2500,9 +2504,10 @@ function renderPersonalDetail(m,d){
 let vState='', vDl='', vQ='', vSort='pubdate', vOrder='desc', vOffset=0, vScope='all';
 let vLimit=20;
 async function renderVideos(m){
+  if(!window.ME?.multi_user_enabled) vScope='all';
   m.innerHTML = `
   <div class="pagehead"><h1>${window.ME?.role==='user'?'我的视频':'归档项目'}</h1><span class="desc">${window.ME?.role==='user'?'自己添加及监控源发现的视频 · 删除源后仍保留':'状态与完整度 · 观看请使用 teriteri 或媒体库'}</span></div>
-  ${window.ME?.role==='admin'?`<div class="actions" style="margin-bottom:12px"><label for="vscope">查看范围</label><select id="vscope" style="width:auto"><option value="all" ${vScope==='all'?'selected':''}>全部补档</option><option value="mine" ${vScope==='mine'?'selected':''}>我的补档</option></select></div>`:''}
+  ${window.ME?.role==='admin' && window.ME.multi_user_enabled?`<div class="actions" style="margin-bottom:12px"><label for="vscope">查看范围</label><select id="vscope" style="width:auto"><option value="all" ${vScope==='all'?'selected':''}>全部补档</option><option value="mine" ${vScope==='mine'?'selected':''}>我的补档</option></select></div>`:''}
   <div class="sect">
     <div class="tabs" id="vTabs">
       <button data-st="">全部<span class="n" id="vN"></span></button>
@@ -4204,7 +4209,7 @@ const ST_FIELDS = [
   ['stAvatarScope','avatar_scope','seg'],
   ['stCommentConc','comment_concurrency','int1'], ['stCommentFullH','comment_full_hours','int'],
   ['stHotV','hot_video_views','int'], ['stHotR','hot_video_replies','int'],
-  ['stAutoDl','auto_download','bool'], ['stDlDm','download_danmaku','bool'],
+  ['stMultiUser','multi_user_enabled','bool'], ['stAutoDl','auto_download','bool'], ['stDlDm','download_danmaku','bool'],
   ['stConc','concurrency','int1'], ['stSeg','segments','int1'],
   ['stAv1','allow_av1','bool'], ['st4k','allow_4k','bool'], ['stMinReq','min_req_ms','int'],
   ['stMedEn','media_enabled','bool'], ['stMedLayout','media_layout','seg'],
@@ -4505,6 +4510,9 @@ async function renderSettings(m){
 
   <!-- Tab 4: 系统环境 -->
   <div class="st-panel ${curStTab==='system'?'active':''}" id="stPanel-system">
+    <div class="st-list">
+      ${stSwRow('stMultiUser', c.multi_user_enabled, '多用户（alpha）', '开启后可在用户管理中配置普通账号与配额。关闭后保留数据，暂停普通用户访问、订阅和待下载请求。已入队任务继续执行。')}
+    </div>
     <div class="st-list" style="padding:16px 20px;">
       <dl class="kv">
         <dt>数据目录</dt><dd><span class="path">${esc(c.data_dir)}</span></dd>
@@ -4556,6 +4564,10 @@ window.saveSettings = async () => {
     if(stRevision!==null)headers['If-Match']=String(stRevision);
     const result=await api('/config',{method:'PATCH',headers,body:JSON.stringify(changed)});
     stRevision=result.settings_revision??null;
+    if('multi_user_enabled' in changed){
+      window.ME.multi_user_enabled = changed.multi_user_enabled;
+      buildNav();
+    }
     stInit=current;stRefresh();
     const notice=document.getElementById('stRestartNotice');if(notice)notice.hidden=!result.pending_restart?.length;
     toast(result.pending_restart?.length?'设置已保存，部分项目将在下次启动时生效':'设置已保存并生效','ok');
@@ -4572,9 +4584,11 @@ function buildNav(){
   if(layout) layout.classList.remove('auth-state');
 
   // 管理员用户管理入口
-  if(me.role === 'admin' && !document.querySelector('[data-p=users]')){
+  if(me.role !== 'admin' || !me.multi_user_enabled){
+    nav.querySelector('[data-p=users]')?.remove();
+  } else if(!nav.querySelector('[data-p=users]')){
     const b = document.createElement('button');
-    b.dataset.p = 'users'; b.textContent = '用户管理';
+    b.dataset.p = 'users'; b.textContent = '用户管理（alpha）';
     bindNavBtn(b); nav.appendChild(b);
   }
 
@@ -4660,7 +4674,7 @@ async function renderAccount(m, embedded=false){
         <button class="btn" type="submit">更新密码并重新登录</button>
       </form>
     </div>
-    <div class="sect"><h2>账号信息</h2><div class="account-meta"><span>身份：${me.role==='admin'?'管理员':'普通用户'}</span><span>等级：${esc(me.tier_name||'—')}</span><span>注册时间：${me.created_at?esc(fmtT(me.created_at)):'—'}</span></div></div>
+    <div class="sect"><h2>账号信息</h2><div class="account-meta"><span>身份：${me.role==='admin'?'管理员':'普通用户'}</span>${me.role==='user'?`<span>等级：${esc(me.tier_name||'—')}</span>`:''}<span>注册时间：${me.created_at?esc(fmtT(me.created_at)):'—'}</span></div></div>
   </div>`;
 }
 async function refreshOwnAccount(){
@@ -4703,7 +4717,7 @@ function renderLoginView(m){
   <div class="auth-card">
     <button class="auth-theme-btn" id="authThemeBtn" title="切换深浅主题">🌙</button>
     <div class="auth-brand"><span>bili</span>-saver</div>
-    <div class="auth-desc">媒体归档与多用户控制台</div>
+    <div class="auth-desc">媒体归档控制台</div>
     <form onsubmit="return false">
       <div class="field" style="margin-bottom:12px">
         <label>用户名</label>
@@ -5003,7 +5017,7 @@ async function renderUsers(m){
   m.innerHTML = `
   <div class="pagehead">
     <h1>用户与权限管理</h1>
-    <span class="desc">控制多用户访问权限、配额上限与检测频率下限</span>
+    <span class="desc">多用户（alpha） · 管理访问权限、配额和检测频率下限</span>
   </div>
 
   <div class="sect">

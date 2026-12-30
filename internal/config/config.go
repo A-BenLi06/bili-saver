@@ -103,7 +103,8 @@ type Config struct {
 	} `yaml:"teriteri"`
 
 	Admin struct {
-		Token string `yaml:"token"` // 非空则管理 API 要求 Authorization: Bearer <token>
+		MultiUserEnabled bool   `yaml:"multi_user_enabled"`
+		Token            string `yaml:"token"` // 非空则管理 API 要求 Authorization: Bearer <token>
 	} `yaml:"admin"`
 
 	Plugins struct {
@@ -145,6 +146,7 @@ func Defaults() *Config {
 	c.Download.Concurrency = 2
 	c.Download.Segments = 4
 	c.Download.DownloadDanmaku = true
+	c.Admin.MultiUserEnabled = false
 	c.Download.AutoDownload = true
 	c.Collector.CommentsMax = 0
 	c.Collector.SubRepliesMax = 0

@@ -72,6 +72,7 @@ teriteri:
   # frontend_url: "http://127.0.0.1:8081"  # teriteri 前端地址（管理页“观看入口”）；Docker 部署为 http://127.0.0.1:8081，留空显示部署提示
 
 admin:
+  multi_user_enabled: false  # alpha: enable ordinary console users and personal schedules
   token: ""                  # 非空则管理 API 需要 Authorization: Bearer <token>
 
 plugins:

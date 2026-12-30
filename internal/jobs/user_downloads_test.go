@@ -3,10 +3,12 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"bili-saver/internal/config"
 	"bili-saver/internal/store"
 )
 
@@ -120,5 +122,57 @@ func TestUserDownloadPumpDoesNotQueueExhaustedUsers(t *testing.T) {
 	q, err := st.DownloadQuota(u.ID, store.Now())
 	if err != nil || q.Waiting != 3 || q.Reserved != 0 {
 		t.Fatal(q, err)
+	}
+}
+
+func TestSoloSchedulerKeepsPersonalWorkPending(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "solo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := config.Defaults()
+	cfg.DataDir = t.TempDir()
+	cfg.Collector.AdaptiveSync = false
+	cfg.Collector.StatsResyncHours = 0
+	s := Scheduler{St: st, Mgr: NewManager(st, slog.Default(), 1), Log: slog.Default(), Cfg: cfg}
+	tier, err := st.UpsertTier(&store.UserTier{Name: "solo-test", MaxDailyAdds: 5, MaxDailyDownloads: 1, MinIntervalMin: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var adminSource int64
+	for _, role := range []string{"user", "admin"} {
+		u, err := st.CreateUser("solo-"+role, "password", role, tier)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := st.UpsertSource(&store.Source{Type: "video", ExtID: "BV" + role, UserID: u.ID, Watch: true, CreatedAt: store.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if role == "admin" {
+			adminSource = id
+		} else {
+			if err = st.UpsertVideo(&store.Video{Bvid: "BVuser", Status: "ok"}); err != nil {
+				t.Fatal(err)
+			}
+			if err = st.AddUserVideo(u.ID, "BVuser"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = st.RequestUserDownload(u.ID, "BVuser", 1, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	s.tick(t.Context())
+	list, err := st.ListJobs(20, nil)
+	if err != nil || len(list) != 1 || list[0].Type != "sync_source" || list[0].PayloadJSON != fmt.Sprintf(`{"source_id":%d}`, adminSource) {
+		t.Fatal(list, err)
+	}
+	cfg.Admin.MultiUserEnabled = true
+	s.tick(t.Context())
+	list, err = st.ListJobs(20, nil)
+	if err != nil || len(list) != 3 {
+		t.Fatal(list, err)
 	}
 }
