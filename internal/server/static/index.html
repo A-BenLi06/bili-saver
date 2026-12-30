@@ -2355,7 +2355,8 @@ function renderAdd(m){
         <span class="hint">支持直接粘贴 B 站分享文本（自动提取「【标题】 链接」中的链接）；收藏夹请用 space 收藏夹页或 medialist 播放页链接，<b>只填纯数字会被当成 UP 主</b></span></div>
       <div id="recognize"></div>
       <div id="baseOpts" style="display:none;gap:28px;flex-wrap:wrap">
-        ${swF('dl',true,'<span id="dlLabel">下载视频文件</span>','')}
+        <div class="field"><label for="dl" id="dlLabel">下载视频文件</label>
+          <select id="dl"><option value="inherit">跟随全局设置</option><option value="on">下载视频文件</option><option value="off">仅归档数据</option></select></div>
         <label class="check fcheck"><span class="switch"><input type="checkbox" id="watch" checked><i></i></span><span id="watchLabel"></span></label>
       </div>
       <div id="spaceOpts" style="display:none">
@@ -2388,6 +2389,9 @@ function renderAdd(m){
     </form>
     <p></p><div class="pre" id="out" style="display:none"></div>
   </div>`;
+  const inherited=$('#dl').options[0];
+  api('/config').then(c=>{ inherited.textContent='跟随全局设置（'+(c.auto_download?'下载视频':'仅归档数据')+'）'; })
+    .catch(()=>{ inherited.textContent='跟随全局设置（当前值读取失败）'; });
   let t=null;
   $('#inp').addEventListener('input', ()=>{ clearTimeout(t); t=setTimeout(()=>recognizeInput(++recogSeq),350); });
   $('#syncMode').addEventListener('change', updateSyncHint);
@@ -2395,7 +2399,7 @@ function renderAdd(m){
     const v=$('#inp').value.trim(); if(!v) return;
     const out=$('#out'); out.style.display='block'; out.textContent='提交中…';
     const submit = confirmHot => api('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-        input:v, download:$('#dl')?.checked, watch:$('#watch')?.checked,
+        input:v, download:({on:true,off:false})[$('#dl').value], watch:$('#watch')?.checked,
         sync_mode:$('#syncMode')?.value||'interval', interval_minutes:+($('#ivMain')?.value)||0,
         interval_comments:+($('#ivCmt')?.value)||0, interval_danmaku:+($('#ivDm')?.value)||0,
         interval_subtitles:+($('#ivSub')?.value)||0, confirm_hot:confirmHot,
@@ -2408,6 +2412,7 @@ function renderAdd(m){
         r=await submit(true);
       }
       $('#inp').value=''; $('#recognize').innerHTML='';
+      $('#dl').value='inherit';
       $('#baseOpts').style.display='none'; $('#typeOpts').style.display='none';
       out.style.display='none';
       toast('已入队，可在任务页跟踪进度', 'ok');

@@ -555,3 +555,7 @@ The scheduler checks source ownership once per owner per tick, keeps administrat
 These observations document the remaining administrator workflow. The alpha switch does not change collection defaults or playback behavior.
 
 Verification included python scripts/check.py --race, the standard gate and a fresh server race run after the stale-cookie login fix. Isolated Chrome checks at 1366×900 and 390×844 used a temporary database, simulated Bilibili responses and real local media processing. Both test services exited successfully. Live Bilibili, external playback and production deployment were outside the drill.
+
+## 2026-12-30T18:39:26.7699436+08:00 — Admin workflow 1/8 — Inherit the global download setting when adding an archive
+
+Omit the download override by default so future source scans also follow global policy. Explicit choices reset after submission. Chrome with isolated upstream verified metadata only with the global switch off and real two-part download with explicit opt-in. Server tests passed.
