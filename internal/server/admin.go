@@ -748,6 +748,7 @@ func configPayload(c *config.Config) map[string]any {
 		"audio_qualities": c.Download.AudioQualities,
 		"concurrency":     c.Download.Concurrency,
 		"segments":        c.Download.Segments,
+		"allow_hevc":      c.Download.AllowHEVC,
 		"allow_av1":       c.Download.AllowAV1, "allow_4k": c.Download.Allow4K,
 		"multi_user_enabled": c.Admin.MultiUserEnabled,
 		"auto_download":      c.Download.AutoDownload,
@@ -909,6 +910,9 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 		if req.Segments != nil {
 			c.Download.Segments = *req.Segments
 		}
+		if req.AllowHEVC != nil {
+			c.Download.AllowHEVC = *req.AllowHEVC
+		}
 		if req.AllowAV1 != nil {
 			c.Download.AllowAV1 = *req.AllowAV1
 		}
@@ -964,6 +968,13 @@ func (s *Server) handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 	err := s.Deps.Cfg.Update(func(next *config.Config) error {
 		c = next
 		apply()
+		if (req.Qualities != nil || req.Allow4K != nil) && !c.Download.Allow4K {
+			for _, q := range c.Download.Qualities {
+				if strings.EqualFold(strings.TrimSpace(q), "4k") {
+					return errStr("请开启 4K 超清，或取消白名单中的 4K 档位")
+				}
+			}
+		}
 		c.Normalize()
 		if err := c.Validate(); err != nil {
 			return err

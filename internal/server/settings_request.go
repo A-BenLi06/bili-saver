@@ -24,6 +24,7 @@ type settingsRequest struct {
 	DownloadDanmaku    *bool               `json:"download_danmaku" setting:"download.download_danmaku"`
 	Concurrency        *int                `json:"concurrency" setting:"download.concurrency"`
 	Segments           *int                `json:"segments" setting:"download.segments"`
+	AllowHEVC          *bool               `json:"allow_hevc" setting:"download.allow_hevc"`
 	AllowAV1           *bool               `json:"allow_av1" setting:"download.allow_av1"`
 	Allow4K            *bool               `json:"allow_4k" setting:"download.allow_4k"`
 	Qualities          *[]string           `json:"qualities" setting:"download.qualities"`

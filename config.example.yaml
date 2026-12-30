@@ -26,7 +26,8 @@ download:
                          # 空 = 标准最高（192k>132k>64k，不取空间音频）；指定时集合优先、标准链兜底
   concurrency: 2         # 下载任务并发
   segments: 4            # 单流分段并行连接数（B站CDN支持Range，多连接显著提速；1=单线程）
-  allow_av1: false       # HEVC/AV1 编码（部分播放器不兼容）；默认最高画质建议开启（4K/高码率多为新编码）
+  allow_hevc: false      # HEVC / H.265
+  allow_av1: false       # AV1 编码（部分播放器不兼容）；默认最高画质建议开启（4K/高码率多为新编码）
   allow_4k: false        # 4K 需要大会员登录态；false 时即使 qualities 含 4k 也会被剔除
   download_danmaku: true
   auto_download: true    # 归档后自动下载视频文件

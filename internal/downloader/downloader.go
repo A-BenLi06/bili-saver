@@ -158,12 +158,11 @@ func (d *Downloader) resolveQuality() (qnHint, fnval int) {
 	fnval = 16
 	qns := d.videoQNs()
 	if qns == nil {
+		qnHint = qualityNames["1080p60"]
 		if d.Cfg.View().Download.Allow4K {
-			fnval |= 128
+			qnHint = qualityNames["4k"]
 		}
-		return 120, fnval
 	}
-	qnHint = 0
 	for id := range qns {
 		if id > qnHint {
 			qnHint = id
@@ -184,7 +183,7 @@ func (d *Downloader) resolveQuality() (qnHint, fnval int) {
 // selectVideo 选流策略：
 //  1. 允许集合内可用的最高档（同档优先 AVC，兼容性最好）；
 //  2. 集合内全部不可用 → 上限以下最高档（指定档位拿不到时优雅降级，不打断归档）；
-//  3. 仍无 → 允许编码里最低档兜底。
+//  3. 仍无则报告不可用，禁止突破画质上限。
 func (d *Downloader) selectVideo(streams []biliapi.DashStream) *biliapi.DashStream {
 	allowed := d.videoQNs()
 	maxAllowed := 0
@@ -193,17 +192,15 @@ func (d *Downloader) selectVideo(streams []biliapi.DashStream) *biliapi.DashStre
 			maxAllowed = id
 		}
 	}
-	var best, bestBelow, lowest *biliapi.DashStream
+	var best, bestBelow *biliapi.DashStream
+	allow4K := d.Cfg.View().Download.Allow4K
 	for i := range streams {
 		s := &streams[i]
-		if !d.codecAllowed(s) {
+		if (!allow4K && s.ID >= qualityNames["4k"]) || !d.codecAllowed(s) {
 			continue
 		}
-		if lowest == nil || s.ID < lowest.ID || (s.ID == lowest.ID && d.codecScore(s) > d.codecScore(lowest)) {
-			lowest = s
-		}
 		if allowed != nil && !allowed[s.ID] {
-			if s.ID < maxAllowed && (bestBelow == nil || s.ID > bestBelow.ID) {
+			if s.ID < maxAllowed && (bestBelow == nil || s.ID > bestBelow.ID || (s.ID == bestBelow.ID && d.codecScore(s) > d.codecScore(bestBelow))) {
 				bestBelow = s
 			}
 			continue
@@ -215,17 +212,16 @@ func (d *Downloader) selectVideo(streams []biliapi.DashStream) *biliapi.DashStre
 	if best != nil {
 		return best
 	}
-	if bestBelow != nil {
-		return bestBelow
-	}
-	return lowest
+	return bestBelow
 }
 
 func (d *Downloader) codecAllowed(s *biliapi.DashStream) bool {
 	switch s.Codecid {
 	case 7: // AVC/H.264 兼容性最好
 		return true
-	case 12, 13: // HEVC / AV1 需显式允许
+	case 12:
+		return d.Cfg.View().Download.AllowHEVC
+	case 13:
 		return d.Cfg.View().Download.AllowAV1
 	}
 	return false
@@ -341,7 +337,7 @@ func (d *Downloader) downloadPage(ctx context.Context, bvid string, v *store.Vid
 	}
 	as := d.selectAudio(tracks)
 	if vs == nil {
-		return "", fmt.Errorf("没有可用视频流")
+		return "", fmt.Errorf("没有符合画质与编码设置的视频流，请检查清晰度、HEVC 和 AV1 选项")
 	}
 
 	variant := fmt.Sprintf("v%d-c%d-a%d", vs.ID, vs.Codecid, func() int {
@@ -956,10 +952,10 @@ func sanitize(s string) string {
 func (d *Downloader) policyHash() string {
 	c := d.Cfg.View().Download
 	body, _ := json.Marshal(struct {
-		Qualities  []string
-		Quality    string
-		Audio      []string
-		AV1, FourK bool
-	}{c.Qualities, c.Quality, c.AudioQualities, c.AllowAV1, c.Allow4K})
+		Qualities        []string
+		Quality          string
+		Audio            []string
+		AV1, FourK, HEVC bool
+	}{c.Qualities, c.Quality, c.AudioQualities, c.AllowAV1, c.Allow4K, c.AllowHEVC})
 	return fmt.Sprintf("%x", sha256.Sum256(body))
 }

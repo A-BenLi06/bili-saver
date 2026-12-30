@@ -129,3 +129,14 @@ func TestSettingsRevisionAndEnvironmentBoundaries(t *testing.T) {
 		t.Fatal("overrode environment", w.Code)
 	}
 }
+
+func TestQualityConflictRejectsWholePatch(t *testing.T) {
+	cfg := config.Defaults()
+	s := &Server{Deps: Deps{Cfg: cfg}}
+	r := httptest.NewRequest("PATCH", "/api/v1/config", strings.NewReader(`{"qualities":["4K"],"allow_hevc":true,"allow_4k":false}`))
+	w := httptest.NewRecorder()
+	s.handlePatchConfig(w, r)
+	if w.Code != 400 || cfg.View().Download.AllowHEVC || len(cfg.View().Download.Qualities) != 0 {
+		t.Fatal(w.Code, w.Body)
+	}
+}

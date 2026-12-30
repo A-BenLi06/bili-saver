@@ -4216,7 +4216,7 @@ const ST_FIELDS = [
   ['stHotV','hot_video_views','int'], ['stHotR','hot_video_replies','int'],
   ['stMultiUser','multi_user_enabled','bool'], ['stAutoDl','auto_download','bool'], ['stDlDm','download_danmaku','bool'],
   ['stConc','concurrency','int1'], ['stSeg','segments','int1'],
-  ['stAv1','allow_av1','bool'], ['st4k','allow_4k','bool'], ['stMinReq','min_req_ms','int'],
+  ['stHEVC','allow_hevc','bool'], ['stAv1','allow_av1','bool'], ['st4k','allow_4k','bool'], ['stMinReq','min_req_ms','int'],
   ['stMedEn','media_enabled','bool'], ['stMedLayout','media_layout','seg'],
   ['stMedLink','media_link_mode','seg'], ['stPubUrl','media_public_url','str'],
   ['stTeriEn','teriteri_enabled','bool'], ['stFrontUrl','frontend_url','str'],
@@ -4242,7 +4242,7 @@ let stInit = null;
 let stRevision = null;
 let stEnvironment = {};
 const stChecks = (prefix, vals) => {
-  const cur = vals||[];
+  const cur = (vals||[]).map(v=>v.trim().toLowerCase());
   const all = [...new Set([...(prefix==='stQ_'?QUAL_OPTS:AQUAL_OPTS), ...cur])];
   return all.map(v=>`<label class="check"><input type="checkbox" id="${prefix}${v}" data-v="${esc(v)}" ${cur.includes(v)?'checked':''}> ${esc(v)}</label>`).join('');
 };
@@ -4279,11 +4279,20 @@ const stRefresh = () => {
   const qb=document.getElementById('stQualsBox'), ab=document.getElementById('stAudioQBox');
   if(qb) qb.classList.toggle('dirty', qChanged);
   if(ab) ab.classList.toggle('dirty', aChanged);
+  const policy=$('#stPolicy');
+  const choices=cur.qualities.map(q=>q.trim().toLowerCase());
+  const conflict=choices.includes('4k') && !cur.allow_4k;
+  const codecs=['AVC',cur.allow_hevc && 'HEVC',cur.allow_av1 && 'AV1'].filter(Boolean);
+  const legacy=policy.dataset.legacy;
+  const video=choices.length?choices.join(' / '):legacy && (cur.allow_4k || legacy.toLowerCase()!=='4k')?'旧版上限 '+legacy:'最高可用';
+  policy.textContent=conflict?'请开启 4K 超清，或取消白名单中的 4K 档位':
+    '选流策略 · '+video+(cur.allow_4k?'':'（不含 4K）')+' · '+codecs.join(' / ')+' · 同档优先 AVC';
+  policy.style.color=conflict?'var(--warn)':'';
   const n = diffKeys.length;
   window.__stGuard = n>0;
   const dirtyEls=[document.getElementById('stDirty'),document.getElementById('stDirty2')];
   dirtyEls.forEach(el=>{ if(!el) return; el.textContent = n>0 ? `未保存修改 ${n} 项 · 离开页面将丢失` : ''; el.style.display = n>0?'':'none'; });
-  ['stSave','stSave2'].forEach(id=>{ const b=document.getElementById(id); if(b) b.disabled = n===0; });
+  ['stSave','stSave2'].forEach(id=>{ const b=document.getElementById(id); if(b) b.disabled = n===0 || (conflict && (qChanged || diffKeys.includes('allow_4k'))); });
   ['stReset','stReset2'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display = n>0?'':'none'; });
 };
 const stApply = snap => {
@@ -4435,6 +4444,7 @@ async function renderSettings(m){
           <div class="fchecks">${stChecks('stQ_', c.qualities||[])}</div>
         </div>
       </div>
+      <div class="st-row" id="stPolicy" role="status" data-legacy="${esc(c.quality||'')}"></div>
       <div class="st-row" id="stAudioQBox">
         <div class="st-row-left">
           <div class="st-row-title">音频质量偏好</div>
@@ -4446,6 +4456,7 @@ async function renderSettings(m){
       </div>
       ${stRow('stConc', '同时下载任务并发数', '全局最大下载任务并发 worker 数量', stStepCtrl('stConc', c.concurrency))}
       ${stRow('stSeg', '单视频分段连接数', '每个视频流分块并行切片下载连接数（Range 切片加速）', stStepCtrl('stSeg', c.segments))}
+      ${stSwRow('stHEVC', c.allow_hevc, '允许 HEVC 编码', 'H.265 需要兼容的播放器，部分高画质视频仅提供此编码')}
       ${stSwRow('stAv1', c.allow_av1, '允许 AV1 编码', 'AV1 压缩率更高体积更小，但老旧播放设备硬件解码兼容性略弱')}
       ${stSwRow('st4k', c.allow_4k, '允许 4K 超清', '开启后允许请求 4K 分辨率（仍需账号大会员与清晰度白名单支持）')}
     </div>

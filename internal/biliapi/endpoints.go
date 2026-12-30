@@ -58,7 +58,7 @@ func (c *Client) PlayURL(ctx context.Context, bvid string, aid, cid int64, qn, f
 		"qn":    {strconv.Itoa(qn)},
 		"fnval": {strconv.Itoa(fnval)},
 		"fnver": {"0"},
-		"fourk": {"1"},
+		"fourk": {strconv.Itoa((fnval >> 7) & 1)},
 	}
 	if aid != 0 {
 		p.Set("aid", strconv.FormatInt(aid, 10))

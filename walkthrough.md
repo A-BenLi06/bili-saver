@@ -563,3 +563,7 @@ Omit the download override by default so future source scans also follow global 
 ## 2026-12-30T18:40:12.3299697+08:00 — Admin workflow 2/8 — Unify one-time and recurring collection controls
 
 Use one mode for monitoring and payload generation. Hide and omit stale interval values for one-time scans. Browser verified archived metadata with watch=false and mode once, then recurring with a 90-minute interval. Server tests passed.
+
+## 2026-12-30T18:41:51.7543070+08:00 — Admin workflow 3/8 — Validate quality conflicts and enforce independent stream policies
+
+Reject contradictory 4K edits atomically, show the proposed policy, enforce upper limits even on fallback, and request premium audio independently. HEVC now requires its own opt-in, including for previous AV1 users. Chrome tested invalid and valid settings and reload. Downloader, API, server and config tests passed.

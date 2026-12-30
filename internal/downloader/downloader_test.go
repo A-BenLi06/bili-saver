@@ -40,6 +40,7 @@ func TestSelectVideoQualityCap(t *testing.T) {
 		t.Fatalf("允许 AV1 也不应超档: %+v", s)
 	}
 	// 4K 档：120 av1/hevc 之上，需要允许新编码
+	cfg.Download.Allow4K = true
 	cfg.Download.Quality = "4k"
 	cfg.Download.AllowAV1 = true
 	s = d.selectVideo(mkStreams())
@@ -55,8 +56,9 @@ func TestSelectVideoQualityCap(t *testing.T) {
 }
 
 func TestSelectVideoQualitySet(t *testing.T) {
-	// 全部画质（默认）：取允许编码里的最高档
+	// 全部画质：取允许编码里的最高档
 	cfg := config.Defaults()
+	cfg.Download.Allow4K = true
 	cfg.Download.AllowAV1 = true
 	d := &Downloader{Cfg: cfg}
 	if s := d.selectVideo(mkStreams()); s == nil || s.ID != 120 {
@@ -106,8 +108,8 @@ func TestResolveQuality(t *testing.T) {
 	cfg := config.Defaults()
 	d := &Downloader{Cfg: cfg}
 	qn, fnval := d.resolveQuality()
-	if qn != 120 || fnval != 16 {
-		t.Fatalf("默认应 qn=120 fnval=16，实际 %d %d", qn, fnval)
+	if qn != 116 || fnval != 16 {
+		t.Fatalf("默认应 qn=116 fnval=16，实际 %d %d", qn, fnval)
 	}
 	// 开 4K
 	cfg.Download.Allow4K = true
@@ -215,5 +217,32 @@ func TestDownloadFileFullAndResume(t *testing.T) {
 	}
 	if !hitRange.Load() {
 		t.Fatal("未发起 Range 请求")
+	}
+}
+
+func TestIndependentStreamPolicy(t *testing.T) {
+	c := config.Defaults()
+	d := &Downloader{Cfg: c}
+	streams := []biliapi.DashStream{{ID: 120, Codecid: 7}, {ID: 116, Codecid: 12}, {ID: 80, Codecid: 7}}
+	c.Download.AudioQualities = []string{"hires"}
+	if _, flags := d.resolveQuality(); flags&256 == 0 || flags&128 != 0 {
+		t.Fatal(flags)
+	}
+	c.Download.AllowAV1 = true
+	if got := d.selectVideo(streams); got == nil || got.ID != 80 {
+		t.Fatalf("unexpected AV1-only selection: %+v", got)
+	}
+	c.Download.AllowAV1 = false
+	c.Download.AllowHEVC = true
+	if got := d.selectVideo(streams); got == nil || got.ID != 116 {
+		t.Fatalf("unexpected HEVC selection: %+v", got)
+	}
+	c.Download.Qualities = []string{"4k"}
+	if got := d.selectVideo(streams); got == nil || got.ID >= 120 {
+		t.Fatal(got)
+	}
+	c.Download.Qualities = []string{"720p"}
+	if got := d.selectVideo(streams); got != nil {
+		t.Fatal("exceeded configured ceiling", got)
 	}
 }

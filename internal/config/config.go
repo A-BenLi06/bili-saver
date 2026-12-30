@@ -52,6 +52,7 @@ type Config struct {
 		Quality     string `yaml:"quality"`
 		Concurrency int    `yaml:"concurrency"`
 		Segments    int    `yaml:"segments"` // 单流分段并行连接数（Range 分块），1=单线程
+		AllowHEVC   bool   `yaml:"allow_hevc"`
 		AllowAV1    bool   `yaml:"allow_av1"`
 		Allow4K     bool   `yaml:"allow_4k"` // false 时即使 Qualities 含 4k 也剔除
 		// AudioQualities 音频质量偏好（hires/dolby/192k/132k/64k）：
@@ -142,6 +143,7 @@ func Defaults() *Config {
 	c.Bilibili.CookieFile = ""
 	c.Bilibili.MinReqMs = 350
 	c.Bilibili.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36"
+	c.Download.AllowHEVC = false
 	c.Download.Quality = "" // 默认全部画质=最高可用（旧值为 "1080p"）
 	c.Download.Concurrency = 2
 	c.Download.Segments = 4
