@@ -2345,6 +2345,41 @@ const TYPE_META = {
   season:  { name:'合集',   hint:'展开合集全部视频；合集更新触发补档。无需登录。' },
   series:  { name:'系列',   hint:'展开系列全部视频；系列更新触发补档。无需登录。' },
 };
+function showCollectionResult(box,r){
+  const video=r.type==='video', id=encodeURIComponent(r.ext_id);
+  box.innerHTML=`<div class="banner info" role="status"><b>${esc(r.ext_id)}</b> · <span>已入队</span>
+    <div class="actions"><a href="#/jobs">查看任务</a><a href="#/sources/${r.source_id}">监控源 #${r.source_id}</a></div></div>`;
+  const label=box.querySelector('span'), links=box.querySelector('.actions');
+  let attempts=0;
+  if(!r.job_id){ label.textContent='已有相同任务在队列中'; return; }
+  const refresh=async()=>{
+    if(!label.isConnected)return;
+    try{
+      const [parent,child]=await api('/jobs?id='+r.job_id+(video?'&bvid='+id:''));
+      const job=child||parent;
+      const prefix='任务 #'+job.id+' · ';
+      if(job.state==='queued'||job.state==='running'){
+        label.textContent=prefix+(job.state==='queued'?'排队中':'执行中 '+Math.round(job.progress*100)+'%');
+        setTimeout(refresh,1500);return;
+      }
+      if(job.state!=='done'){
+        label.textContent=prefix+(job.error||'未完成，请查看任务详情');return;
+      }
+      label.textContent=prefix+(job.type==='sync_source'?'源扫描完成，子任务进度见任务页':'归档完成');
+      if(!video)return;
+      const d=await api('/videos/'+id).catch(()=>null);
+      if(!d?.video){
+        label.textContent=prefix+'等待归档结果，详情见任务页';
+        if(++attempts<20)setTimeout(refresh,1500);
+        return;
+      }
+      const v=d.video;
+      label.textContent=prefix+(job.type==='sync_source'?'源扫描完成 · ':'')+(v.title||v.bvid)+' · '+(v.downloaded?'视频已下载':'已归档数据，视频未下载')+' · '+(d.pages||[]).length+' 个分 P';
+      const a=document.createElement('a');a.href='#/videos/'+id;a.textContent='查看归档';links.prepend(a);
+    }catch(e){label.textContent='获取进度失败，请查看任务页';}
+  };
+  refresh();
+}
 function renderAdd(m){
   m.innerHTML = `
   <div class="pagehead"><h1>采集</h1><span class="desc">识别链接后展开对应选项</span></div>
@@ -2417,11 +2452,8 @@ function renderAdd(m){
       $('#dl').value='inherit';
       $('#baseOpts').style.display='none'; $('#typeOpts').style.display='none';
       out.style.display='none';
-      toast('已入队，可在任务页跟踪进度', 'ok');
-      const ok=document.createElement('div');
-      ok.className='banner ok';
-      ok.innerHTML='已入队（'+esc(r.type||'')+'）· <a href="#" onclick="switchPage(\'jobs\');return false">查看任务进度</a>'+(r.mode==='once'?' · 仅一次模式':'');
-      $('#recognize').appendChild(ok);
+      $('#spaceOpts').style.display='none';
+      showCollectionResult($('#recognize'),r);
       $('#inp').focus();
     }catch(e){
       out.style.display='block'; out.textContent='失败：'+e;
@@ -2996,6 +3028,8 @@ async function renderSources(m){
       <span class="meta-note">-1 = 从不 · 0 = 跟随主间隔/全局默认</span></div>
     </form>
   </div>`;
+  const selected=location.hash.match(/^#\/sources\/(\d+)$/);
+  if(selected && srcs.some(s=>s.id===Number(selected[1]))) editSrc(Number(selected[1]));
   $('#seMode').addEventListener('input', seHints); $('#seTrig').addEventListener('input', seHints);
 }
 const ivTxt = v => v===-1?'从不':(v?v+'分':'跟随');

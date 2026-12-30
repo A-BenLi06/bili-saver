@@ -337,28 +337,18 @@ func (s *Server) handleAdd(w http.ResponseWriter, r *http.Request) {
 	if s.Deps.Cfg.View().Queue.NewAddFirst {
 		prio = 1
 	}
-	if in.Type == resolver.TypeVideo {
-		if syncMode == "once" {
-			// 仅一次模式走 sync_source：归档完成后自动停止监控
-			if _, err := s.Deps.Mgr.SubmitPrio("sync_source", map[string]any{"source_id": src.ID, "download": download}, prio); err != nil {
-				errJSON(w, 500, err)
-				return
-			}
-			writeJSON(w, 200, map[string]any{"ok": true, "type": string(in.Type), "ext_id": in.ExtID, "queued": true, "mode": "once"})
-			return
-		}
-		if _, err := s.Deps.Mgr.SubmitPrio("archive", map[string]any{"bvid": in.ExtID, "download": download, "source_id": src.ID}, prio); err != nil {
-			errJSON(w, 500, err)
-			return
-		}
-		writeJSON(w, 200, map[string]any{"ok": true, "type": string(in.Type), "ext_id": in.ExtID, "queued": true})
-		return
+	jobType := "sync_source"
+	payload := map[string]any{"source_id": src.ID, "download": download}
+	if in.Type == resolver.TypeVideo && syncMode != "once" {
+		jobType = "archive"
+		payload["bvid"] = in.ExtID
 	}
-	if _, err := s.Deps.Mgr.SubmitPrio("sync_source", map[string]any{"source_id": src.ID, "download": download}, prio); err != nil {
+	jobID, err := s.Deps.Mgr.SubmitPrio(jobType, payload, prio)
+	if err != nil {
 		errJSON(w, 500, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "type": string(in.Type), "ext_id": in.ExtID, "queued": true})
+	writeJSON(w, 200, map[string]any{"ok": true, "type": string(in.Type), "ext_id": in.ExtID, "queued": true, "mode": syncMode, "job_id": jobID, "source_id": src.ID})
 }
 
 // ---- 源管理 ----
@@ -623,6 +613,38 @@ func (s *Server) handleJobs(w http.ResponseWriter, r *http.Request) {
 	var states []string
 	if st := q.Get("state"); st != "" {
 		states = strings.Split(st, ",")
+	}
+	if q.Has("id") {
+		id, err := strconv.ParseInt(q.Get("id"), 10, 64)
+		if err != nil || id <= 0 {
+			errJSON(w, 400, errStr("无效任务编号"))
+			return
+		}
+		j, err := s.Deps.St.GetJob(id)
+		if err != nil {
+			errJSON(w, 404, errStr("任务记录不可用"))
+			return
+		}
+		result := []*store.Job{j}
+		// A one-time scan may finish before its video worker starts.
+		if bv := q.Get("bvid"); bv != "" && j.Type == "sync_source" && j.State == "done" {
+			var child int64
+			err = s.Deps.St.DB.QueryRow(`SELECT coalesce(min(id),0) FROM jobs
+				WHERE id>? AND type IN ('archive','download') AND json_valid(payload_json)
+				AND json_extract(payload_json,'$.bvid')=?
+				AND (type='download' OR json_extract(payload_json,'$.source_id')=json_extract(?,'$.source_id'))`, id, bv, j.PayloadJSON).Scan(&child)
+			if err != nil {
+				errJSON(w, 500, err)
+				return
+			}
+			if child > 0 {
+				if item, e := s.Deps.St.GetJob(child); e == nil {
+					result = append(result, item)
+				}
+			}
+		}
+		writeJSON(w, 200, result)
+		return
 	}
 	jl, err := s.Deps.St.ListJobs(limit, states)
 	if err != nil {

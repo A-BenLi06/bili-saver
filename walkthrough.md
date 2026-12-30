@@ -567,3 +567,7 @@ Use one mode for monitoring and payload generation. Hide and omit stale interval
 ## 2026-12-30T18:41:51.7543070+08:00 — Admin workflow 3/8 — Validate quality conflicts and enforce independent stream policies
 
 Reject contradictory 4K edits atomically, show the proposed policy, enforce upper limits even on fallback, and request premium audio independently. HEVC now requires its own opt-in, including for previous AV1 users. Chrome tested invalid and valid settings and reload. Downloader, API, server and config tests passed.
+
+## 2026-12-30T18:44:19.9370960+08:00 — Admin workflow 4/8 — Track collection progress and link directly to the resulting archive
+
+Return submission IDs and poll the specific job while the result is visible. Follow a one-time scan through the matching video job so an early metadata write cannot imply the file is finished. Chrome verified two-part completion and direct archive and source links. Server tests passed.
