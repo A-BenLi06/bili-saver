@@ -7,6 +7,37 @@ version literals. See [the release policy](CONTRIBUTING.md#versions-and-release-
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
+### Installation and upgrade
+
+- For Linux servers and NAS, download `compose.yaml` into an empty directory
+  and run `docker compose up -d`. The versioned GHCR image includes FFmpeg
+  for amd64 and arm64. The console listens on the host loopback interface
+  at port 8080. Keep the entire `./data` directory across upgrades.
+- For Windows, Linux or macOS, verify the selected amd64 or arm64 archive
+  against `checksums.txt`, extract it, copy `config.example.yaml` to
+  `config.yaml`, install FFmpeg and run `bili-saver -config config.yaml serve`.
+  Initial credentials live in the archive's private `credentials.json`.
+- Stop the existing service and make a verified backup of its configuration
+  and full archive before upgrade. Retain the old executable or image.
+  For rollback, restore the pre-upgrade backup with the previous version.
+- The console defaults to administrators only. Re-enable multi-user access
+  (alpha) in System settings to resume personal subscriptions and queued
+  requests. Existing accounts and files are retained.
+- HEVC now has its own opt-in. If you previously enabled AV1 to allow HEVC,
+  enable `download.allow_hevc` explicitly. Disabled 4K and quality ceilings
+  are enforced. Resolve incompatible quality selections before saving.
+
+### Highlights
+
+- Archive Bilibili videos, playlists and subscriptions, with retained comments,
+  danmaku, subtitles and metadata. View per-part files and playback options.
+- A guided first run, one-time or periodic collection, inherited download
+  preferences and live job feedback simplify individual administration.
+- Media libraries and the separate optional playback frontend remain supported.
+  The core image does not bundle that frontend.
+
 ### Added
 
 - Choose whether to save no avatars, video uploader avatars only, or uploader and commenter avatars. Existing files are retained.

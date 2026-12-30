@@ -19,7 +19,32 @@
 
 ## 快速开始
 
+### 服务器和 NAS（推荐）
+
+从 [GitHub Releases](https://github.com/A-BenLi06/bili-saver/releases) 下载同一版本的
+`compose.yaml` 和 `checksums.txt`，核对 SHA-256 后在一个独立目录执行：
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs --tail 50 core
+```
+
+此文件固定使用对应版本的 GHCR 镜像，支持 Linux amd64、arm64，包含 FFmpeg 和管理控制台。
+默认仅在宿主机 [127.0.0.1:8080](http://127.0.0.1:8080/) 提供服务。远程访问可用
+`ssh -L 18080:127.0.0.1:8080 user@server`，再打开本机 `http://127.0.0.1:18080/`。
+首次启动在宿主机生成 `./data/config.yaml`，默认管理员凭据在 `./data/data/credentials.json`。
+不要分享凭据。更新前停止服务并备份整个 `./data`，在原目录替换 Compose 文件再运行上述命令。
+已有源码部署请保留原挂载位置，避免指向新的空目录。播放站需另外部署。
+
 ### 二进制
+
+从同一发布页按操作系统和 CPU 选择压缩包。Windows 选择 ZIP，macOS 选择 darwin，
+Linux 选择 linux。Intel / AMD 64 位选 amd64，Apple 芯片和 64 位 ARM 选 arm64。
+先核对 `checksums.txt`，解压后将 `config.example.yaml` 复制为 `config.yaml`，安装 FFmpeg。
+仅本机使用时将 `listen` 设为 `127.0.0.1:8080`。Windows PowerShell 可运行
+`.\bili-saver.exe -config config.yaml serve`。其他系统的启动命令见下方。
+默认凭据位于配置文件旁的 `data/credentials.json`。
 
 ```bash
 # 构建（或从 Release 下载）
@@ -40,7 +65,7 @@ go build -o bili-saver ./cmd/bili-saver
 
 首次运行把 `config.example.yaml` 复制为 `config.yaml` 按需修改；所有字段可用 `BILI_SAVER_*` 环境变量覆盖。
 
-### Docker
+### Docker 源码构建（含可选播放站）
 
 ```bash
 cd deploy

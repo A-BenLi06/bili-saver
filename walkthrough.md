@@ -595,3 +595,7 @@ Merged origin/main f275314 into an isolated release branch from 7cc4380. Preserv
 ## 2026-12-30T18:56:25.0362264+08:00 — Versioned Compose downloads and first boot
 
 Generate compose.yaml from validated release metadata and include it in both upload paths and SHA-256 checks. Restrict the release example to loopback and preserve the whole data mount. On serve only, initialize a missing configuration without overwriting existing files. Added a CI container restart check. Local development gate passed including 22 Python tests, YAML parsing and a separate Git Bash launch simulation with an isolated path and stub executable. Docker unavailable locally.
+
+## 2026-12-30T18:57:31.2268250+08:00 — Prepare 0.1.0 release notes
+
+Moved pending notes into the dated 0.1.0 entry, retained Unreleased, and documented binary and Compose installation, rollback, HEVC opt-in and the administrator-only default. Full scripts/check.py passed. No tag, push, remote release or deployment.
