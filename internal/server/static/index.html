@@ -2321,18 +2321,19 @@ async function renderSrcHealth(){
   if(!srcs||!srcs.length){ box.className=''; box.innerHTML='<span class="meta-note">还没有监控源</span>'; return; }
   box.className = 'tbl-wrap';
   const defMin = cfg ? cfg.sync_default_minutes : 360;
-  box.innerHTML = `<table class="src-health-table"><thead><tr><th>源</th><th>类型</th><th>模式</th><th>上次同步</th><th>下次同步</th><th></th></tr></thead><tbody>`+
+  box.innerHTML = `<table class="src-health-table"><thead><tr><th>源</th><th>类型</th><th>模式</th><th>归档与同步</th><th>下次同步</th><th></th></tr></thead><tbody>`+
     srcs.map(x=>{
       let next='—';
-      if(!x.watch) next='<span class="meta-note">已暂停</span>';
+      if(x.sync_mode==='once' && x.last_sync_at) next='无后续计划';
+      else if(!x.watch) next='<span class="meta-note">已暂停</span>';
       else if(x.sync_mode==='once') next = x.last_sync_at?'<span class="meta-note">已完成</span>':'首次待同步';
       else {
         const iv=(x.sync_interval_minutes||defMin)*60;
-        next = x.last_sync_at ? fmtT(x.last_sync_at+iv) : '待首次同步';
+        next = x.last_sync_at ? fmtT(x.last_sync_at+iv) : '等待首次源同步';
       }
       return `<tr><td>${esc(x.title)}</td><td class="st">${esc(x.type)}</td>
-        <td class="st">${x.watch?(x.sync_mode==='once'?'<span class="dot warn"></span>仅一次':'<span class="dot ok"></span>周期'):'<span class="dot off"></span>暂停'}</td>
-        <td class="st">${fmtT(x.last_sync_at)}</td><td class="st">${next}</td>
+        <td class="st">${sourceMode(x)}</td>
+        <td class="st">${sourceTiming(x)}</td><td class="st">${next}</td>
         <td><button class="btn sm" onclick="syncSrc(${x.id})">同步</button></td></tr>`;
     }).join('')+'</tbody></table>';
 }
@@ -2970,6 +2971,16 @@ async function renderSearch(m){
 }
 
 /* ============ 监控源 ============ */
+function sourceTiming(s){
+  const archive=s.first_archived_at?'首次归档 '+fmtT(s.first_archived_at):'';
+  const scan=s.last_sync_at?'源同步 '+fmtT(s.last_sync_at):s.watch?'等待首次源同步':'暂无源同步记录';
+  return archive?archive+'<div class="cell-sub">'+scan+'</div>':scan;
+}
+function sourceMode(s){
+  if(s.sync_mode==='once' && s.last_sync_at) return '<span class="dot ok"></span>单次已扫描';
+  if(s.sync_mode==='once') return '<span class="dot warn"></span>仅一次';
+  return s.watch?'<span class="dot ok"></span>周期':'<span class="dot off"></span>暂停';
+}
 async function renderSources(m){
   const srcs=await api('/sources');
   const cfg=await api('/config').catch(()=>null);
@@ -2982,14 +2993,14 @@ async function renderSources(m){
   m.innerHTML=`
   <div class="pagehead"><h1>监控源</h1><span class="desc">周期刷新评论/统计数据 · 新视频触发器决定是否自动下载</span></div>
   <div class="sect">
-    ${(srcs&&srcs.length)?`<div class="tbl-wrap"><table class="src-table"><thead><tr><th>源</th><th>类型</th><th>模式</th><th>新视频触发器</th><th>刷新间隔 主/评论/弹幕/字幕</th><th>上次同步</th><th></th></tr></thead><tbody>`+
+    ${(srcs&&srcs.length)?`<div class="tbl-wrap"><table class="src-table"><thead><tr><th>源</th><th>类型</th><th>模式</th><th>新视频触发器</th><th>刷新间隔 主/评论/弹幕/字幕</th><th>归档与同步</th><th></th></tr></thead><tbody>`+
     srcs.map(s=>`<tr>
       <td><b style="font-weight:500">${esc(s.title)}</b><div class="cell-sub">${esc(s.ext_id)}</div></td>
       <td class="st">${esc(s.type)}</td>
-      <td class="st">${s.watch?(s.sync_mode==='once'?'<span class="dot warn"></span>仅一次':'<span class="dot ok"></span>周期'):'<span class="dot off"></span>暂停'}</td>
+      <td class="st">${sourceMode(s)}</td>
       <td class="st">${trigTxt(s)}</td>
       <td class="st">${s.sync_interval_minutes||'默认'} / ${ivTxt(s.interval_comments_minutes)} / ${ivTxt(s.interval_danmaku_minutes)} / ${ivTxt(s.interval_subtitles_minutes)}</td>
-      <td class="st">${fmtT(s.last_sync_at)}</td>
+      <td class="st">${sourceTiming(s)}</td>
       <td><div class="actions">
         <button class="btn sm" onclick="syncSrc(${s.id})">同步</button>
         <button class="btn sm" onclick="editSrc(${s.id})">设置</button>

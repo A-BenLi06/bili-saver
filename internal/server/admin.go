@@ -366,10 +366,37 @@ func (s *Server) handleListSources(w http.ResponseWriter, r *http.Request) {
 		errJSON(w, 500, err)
 		return
 	}
-	if srcs == nil {
-		srcs = []*store.Source{}
+	if au.Role == "user" {
+		if srcs == nil {
+			srcs = []*store.Source{}
+		}
+		writeJSON(w, 200, srcs)
+		return
 	}
-	writeJSON(w, 200, srcs)
+	// Keep scheduler timestamps separate from the video's first archive.
+	var ids []string
+	for _, src := range srcs {
+		if src.Type == "video" {
+			ids = append(ids, src.ExtID)
+		}
+	}
+	videos, err := s.Deps.St.VideosByBvids(ids)
+	if err != nil {
+		errJSON(w, 500, err)
+		return
+	}
+	type sourceStatus struct {
+		*store.Source
+		FirstArchivedAt int64 `json:"first_archived_at,omitempty"`
+	}
+	out := make([]sourceStatus, len(srcs))
+	for i, src := range srcs {
+		out[i].Source = src
+		if v := videos[src.ExtID]; src.Type == "video" && v != nil {
+			out[i].FirstArchivedAt = v.FirstArchivedAt
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) handleDeleteSource(w http.ResponseWriter, r *http.Request) {

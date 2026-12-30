@@ -571,3 +571,7 @@ Reject contradictory 4K edits atomically, show the proposed policy, enforce uppe
 ## 2026-12-30T18:44:19.9370960+08:00 — Admin workflow 4/8 — Track collection progress and link directly to the resulting archive
 
 Return submission IDs and poll the specific job while the result is visible. Follow a one-time scan through the matching video job so an early metadata write cannot imply the file is finished. Chrome verified two-part completion and direct archive and source links. Server tests passed.
+
+## 2026-12-30T18:45:14.2235799+08:00 — Admin workflow 5/8 — Show first video archive and source scan times separately
+
+Use batched video timestamps in the admin source list without changing when a scan is due. Dashboard and source views distinguish single scans from paused subscriptions. Chrome verified the periodic source before its first scan and a completed one-time scan. Server tests passed.
