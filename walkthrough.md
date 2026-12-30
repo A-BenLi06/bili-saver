@@ -599,3 +599,7 @@ Generate compose.yaml from validated release metadata and include it in both upl
 ## 2026-12-30T18:57:31.2268250+08:00 — Prepare 0.1.0 release notes
 
 Moved pending notes into the dated 0.1.0 entry, retained Unreleased, and documented binary and Compose installation, rollback, HEVC opt-in and the administrator-only default. Full scripts/check.py passed. No tag, push, remote release or deployment.
+
+## 2026-12-30T19:04:48.0140909+08:00 — Retry the immutable release on compatible CI runners
+
+Run 52736073257 exposed a cross-drive Windows relative-path test and a transient connection reset on first container startup. Use runner-local temp directories, retry startup GETs with a bounded timeout and retain both persistence assertions. A manual release retry resolves the existing tag to a SHA for validation, packaging and publishing and retains the published-release guard. Both workflows parsed and python scripts/check.py passed. No product changes or tag movement.

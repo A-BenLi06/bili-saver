@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -42,6 +47,14 @@ jobs:
         run: |
           go mod download
           go mod verify
+      - name: Keep Windows test files on the checkout drive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'bili-tests'
+          New-Item -ItemType Directory -Force -Path $scratch | Out-Null
+          "TEMP=$scratch" >> $env:GITHUB_ENV
+          "TMP=$scratch" >> $env:GITHUB_ENV
       - name: Development gate
         env:
           RACE_FLAG: ${{ runner.os == 'Linux' && '--race' || '' }}
@@ -71,6 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - name: Read Go version
         id: go
@@ -100,10 +114,11 @@ jobs:
         run: |
           docker compose config --quiet
           trap 'docker compose down' EXIT
+          trap 'docker compose logs --tail 50 core' ERR
           docker compose up -d --pull never
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/ -o /dev/null
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8080/ -o /dev/null
           docker compose exec -T core sh -ec 'test -s /data/config.yaml && test -s /data/data/credentials.json'
           before=$(docker compose exec -T core sha256sum /data/config.yaml /data/data/credentials.json)
           docker compose up -d --force-recreate --pull never
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/ -o /dev/null
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:8080/ -o /dev/null
           test "$before" = "$(docker compose exec -T core sha256sum /data/config.yaml /data/data/credentials.json)"

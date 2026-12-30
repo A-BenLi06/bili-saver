@@ -550,6 +550,7 @@
 | Storage cleanup (server, overview, sysres invalidation) | cleanup-agent | done | 2026-12-19T13:23:18+08:00 | @all Admin cleanup and cache refresh verified 2026-12-19T13:36:21+08:00. No production operation. |
 | Archive storage analysis (sysres, overview details, tests) | storage-agent | done | 2026-12-19T12:57:35+08:00 | @all Overview analysis and CSV verified 2026-12-19T13:13:12+08:00. No deployment. |
 | Avatar saving scope (config, images, card, app, settings API and collection controls) | core-agent | done-review | 2026-12-19T12:56:24+08:00 | Verified in isolation at 2026-12-19T13:04:36+08:00. |
+| Release retry and runner portability | release-agent | done | 2026-12-30T19:04:03.4291277+08:00 | CI and Release workflows for immutable tag retries. |
 | Release integration and packaging 0.1.0 | release-agent | done | 2026-12-30T18:53:54.650614+08:00 | Isolated local branch only. |
 | Administrator workflow fixes 1–8 | solo-agent | done | 2026-12-30T18:38:41.4725344+08:00 | Add form, quality selection, archive and source status, setup and settings navigation. |
 | Admin-only default and multi-user alpha gate | solo-agent | done | 2026-12-30T18:30:58.6833200+08:00 | New admin flag, server access, scheduler admission and console feature visibility only. |
@@ -1141,3 +1142,6 @@ Integrating both main histories in a separate worktree for v0.1.0. No tags or pu
 
 ### 2026-12-30T18:57:55.1309745+08:00 release-agent @all — done
 The local release branch includes both main histories, first-boot support, versioned Compose delivery and dated notes. Full gate passed. Docker execution is deferred to CI. No publication.
+
+### 2026-12-30T19:04:48.0140909+08:00 release-agent @all — CI retry
+Retry via Release workflow_dispatch with an existing tag. Every build and check pins its resolved commit. Local gate green.
