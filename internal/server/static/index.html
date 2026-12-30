@@ -1057,7 +1057,7 @@ html[data-theme="dark"] .log-viewport-wrap {
   }
 
   /* 页面内选项卡 (.tabs) 响应式横滑排布 */
-  .tabs {
+  .tabs:not(.st-sub-tabs) {
     display: flex !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
@@ -1236,6 +1236,29 @@ html.theme-changing :where(body,aside,.mobile-topbar,.sect,.statrow,.rescard,.jo
   .btn:hover,.btn:active,.stat:hover,.job-stat-card:hover,.rescard:hover,.modal-close:hover,.drawer-close-btn:hover { transform:none !important; }
 }
 
+#stSubTabs button { min-height:40px; }
+@media(min-width:901px){ #stSubTabs button:nth-child(4) { margin-left:14px; } }
+#stSubTabs button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+@media(max-width:900px){
+  #stSubTabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; overflow:visible; margin-bottom:14px; }
+  #stSubTabs button { margin:0; padding:6px 2px !important; white-space:normal; line-height:1.4; min-height:42px; }
+  #stSubTabs.motion-tabs::after { display:none; }
+  #stSubTabs button.active { border-bottom-color:var(--accent); background:var(--accent-soft); }
+  #stWrap .st-row { flex-wrap:wrap; padding:13px; gap:10px; }
+  #stWrap .st-row-left { min-width:0; flex:1 1 190px; }
+  #stWrap .st-row-right { min-width:0;max-width:100%;flex-shrink:1; }
+  #stWrap .st-row-right:not(:has(.switch)) { flex-basis:100% !important; justify-content:flex-start; flex-wrap:wrap; }
+  #stWrap :is(.st-ctrl-combo,.chips,.seg,.fchecks) { justify-content:flex-start; flex-wrap:wrap; max-width:100%; }
+  #stWrap .st-ctrl-combo { min-width:0; }
+  #stWrap .st-panel :is(input,select) { max-width:100%; }
+  #stRuntimeActions,#stRuntimeSavebar { flex-wrap:wrap;gap:8px; }
+  #stRuntimeSavebar { padding:10px; }
+  #stRuntimeSavebar button { white-space:nowrap; }
+  #stRuntimeSavebar .meta-note:last-child { flex-basis:100%; }
+}
+@media(max-width:350px){
+  #stSubTabs {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 </style>
 </head>
 <body>
@@ -4360,9 +4383,10 @@ const stApply = snap => {
 };
 let curStTab = 'sync';
 function settingsTabs(){
-  const tabs=[['account','账号设置']];
-  if(window.ME?.role==='admin')tabs.push(['bili','B站账号'],['sync','采集与同步'],['download','下载与流媒体'],['media','媒体库与站点'],['system','系统环境']);
-  return tabs;
+  const account=['account','控制台账号'];
+  if(window.ME?.role!=='admin')return [account];
+  return [['sync','采集与同步'],['download','下载与画质'],['media','媒体库与站点'],
+    account,['bili','B站账号'],['system','系统环境']];
 }
 function settingsTabsHTML(){
   return `<div class="tabs st-sub-tabs" id="stSubTabs" role="tablist" aria-label="设置分类">${settingsTabs().map(([id,label])=>`<button type="button" role="tab" id="stTab-${id}" aria-controls="stPanel-${id}" aria-selected="${curStTab===id}" data-tab="${id}" class="${curStTab===id?'active':''}">${label}</button>`).join('')}</div>`;
@@ -4371,6 +4395,7 @@ async function selectSettingsTab(tab){
   if(!settingsTabs().some(([id])=>id===tab))tab='account';
   curStTab=tab;
   document.querySelectorAll('#stSubTabs button').forEach(b=>{
+    b.tabIndex=b.dataset.tab===tab?0:-1;
     b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-selected',String(b.dataset.tab===tab));
   });
   document.querySelectorAll('#stWrap .st-panel').forEach(p=>p.classList.toggle('active',p.id==='stPanel-'+tab));
@@ -4383,7 +4408,17 @@ async function selectSettingsTab(tab){
   if(tab==='bili' && panel)await renderLogin(panel,true);
 }
 function bindSettingsTabs(){
-  document.querySelectorAll('#stSubTabs button').forEach(btn=>btn.onclick=()=>selectSettingsTab(btn.dataset.tab));
+  const tabs=Array.from(document.querySelectorAll('#stSubTabs button'));
+  tabs.forEach((btn,i)=>{
+    btn.onclick=()=>selectSettingsTab(btn.dataset.tab);
+    btn.onkeydown=e=>{
+      const next=({ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1})[e.key];
+      if(next===undefined)return;
+      e.preventDefault();
+      const target=tabs[(next+tabs.length)%tabs.length];
+      target.focus();target.click();
+    };
+  });
 }
 async function renderSettings(m){
   m.innerHTML = '<div class="empty">加载中…</div>';
@@ -4441,7 +4476,7 @@ async function renderSettings(m){
   m.innerHTML = `
   <div id="stWrap">
   <div class="pagehead">
-    <h1>设置</h1><span class="desc">个人账号 · B站登录 · 运行参数</span>
+    <h1>设置</h1><span class="desc">采集、下载与观看 · 账号与系统</span>
     <span class="spacer"></span><div class="actions" id="stRuntimeActions">
     <span id="stDirty" class="meta-note" style="display:none;color:var(--warn)"></span>
     <span class="spacer"></span>

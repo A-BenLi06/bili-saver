@@ -583,3 +583,7 @@ Match Bilibili asset records to current CID and storage path, show selection met
 ## 2026-12-30T18:47:25.8205997+08:00 — Admin workflow 7/8 — Guide administrators through first setup and verify the FFmpeg path
 
 Open setup for empty archives and keep it available as a collapsed dashboard guide after collection. Use actual account, media and download settings. Look up the configured FFmpeg executable without executing it. Chrome verified navigation and before/after states, and Go tests covered missing and existing paths.
+
+## 2026-12-30T18:50:09.4292144+08:00 — Admin workflow 8/8 — Group settings by workflow and fit all tabs on narrow screens
+
+Group collection, download and media before account and system settings. Replace horizontal scrolling with a responsive grid and add keyboard selection. Chrome verified six panels at 320, 390, 768 and 1366 px, unsaved edits, reset and keyboard selection. The full scripts/check.py gate passed. Final embedded UI smoke covered setup, mocked QR, one-time collection, FFmpeg and per-part details. The fixture omits cover and avatar images. No live Bilibili login, external playback or production restart.
