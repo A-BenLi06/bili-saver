@@ -93,3 +93,17 @@ jobs:
         run: |
           test "$(docker run --rm bili-saver:ci version)" = 'bili-saver 0.0.0-ci'
           docker run --rm --entrypoint ffmpeg bili-saver:ci -version
+      - name: Verify first boot and restart with a persistent archive
+        env:
+          BILI_SAVER_IMAGE: bili-saver:ci
+          COMPOSE_FILE: deploy/compose.release.yaml
+        run: |
+          docker compose config --quiet
+          trap 'docker compose down' EXIT
+          docker compose up -d --pull never
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/ -o /dev/null
+          docker compose exec -T core sh -ec 'test -s /data/config.yaml && test -s /data/data/credentials.json'
+          before=$(docker compose exec -T core sha256sum /data/config.yaml /data/data/credentials.json)
+          docker compose up -d --force-recreate --pull never
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/ -o /dev/null
+          test "$before" = "$(docker compose exec -T core sha256sum /data/config.yaml /data/data/credentials.json)"

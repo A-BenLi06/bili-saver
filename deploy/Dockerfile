@@ -18,5 +18,6 @@ RUN apk add --no-cache ffmpeg ca-certificates tzdata
 COPY --from=build /out/bili-saver /usr/local/bin/bili-saver
 VOLUME ["/data"]
 EXPOSE 8080
-ENTRYPOINT ["bili-saver", "-config", "/data/config.yaml"]
+COPY --chmod=755 deploy/entrypoint.sh /usr/local/bin/bili-saver-entrypoint
+ENTRYPOINT ["/usr/local/bin/bili-saver-entrypoint"]
 CMD ["serve"]

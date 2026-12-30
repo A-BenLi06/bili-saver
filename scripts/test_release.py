@@ -4,6 +4,8 @@ import contextlib
 import io
 import json
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
@@ -11,6 +13,16 @@ import release
 
 
 class VersionTests(unittest.TestCase):
+    def test_compose_pins_image_for_stable_and_preview(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for tag in ("v0.1.0", "v0.2.0-rc.1"):
+                path = release.build_compose(tag, "Owner/Project", Path(temp))
+                config = path.read_text(encoding="utf-8")
+                self.assertIn(f"image: ghcr.io/owner/project:{tag}\n", config)
+                self.assertNotIn("latest", config)
+                self.assertIn("./data:/data", config)
+                self.assertIn("127.0.0.1:8080:8080", config)
+
     def test_official_stable_and_preview_tags(self):
         for tag in ("v0.0.0", "v0.2.1", "v10.20.30", "v1.2.3-alpha.1", "v1.2.3-beta.12", "v1.2.3-rc.2"):
             with self.subTest(tag=tag):

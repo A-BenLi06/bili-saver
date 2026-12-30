@@ -6,3 +6,6 @@
 !cmd/**
 !internal/
 !internal/**
+!deploy/
+deploy/**
+!deploy/entrypoint.sh

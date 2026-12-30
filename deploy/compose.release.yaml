@@ -1,0 +1,11 @@
+# Run with docker compose up -d. Keep the data directory across upgrades.
+services:
+  core:
+    image: ${BILI_SAVER_IMAGE:?Set BILI_SAVER_IMAGE to a versioned image}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      BILI_SAVER_LISTEN: ":8080"

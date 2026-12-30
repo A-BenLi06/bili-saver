@@ -591,3 +591,7 @@ Group collection, download and media before account and system settings. Replace
 ## 2026-12-30T18:55:09.6763984+08:00 — Integrate main histories for v0.1.0
 
 Merged origin/main f275314 into an isolated release branch from 7cc4380. Preserved both benchmark suites and both activity logs. Backup computes a digest during copying and independently verifies staged bytes using shared scratch storage. Retained literal backup path validation and both digest APIs. Archive and asset tests and python scripts/check.py passed. No production or remote changes.
+
+## 2026-12-30T18:56:25.0362264+08:00 — Versioned Compose downloads and first boot
+
+Generate compose.yaml from validated release metadata and include it in both upload paths and SHA-256 checks. Restrict the release example to loopback and preserve the whole data mount. On serve only, initialize a missing configuration without overwriting existing files. Added a CI container restart check. Local development gate passed including 22 Python tests, YAML parsing and a separate Git Bash launch simulation with an isolated path and stub executable. Docker unavailable locally.

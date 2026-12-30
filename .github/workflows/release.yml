@@ -151,9 +151,11 @@ jobs:
           PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
         run: |
           python scripts/release.py --check-publish "$RELEASE_TAG"
+          python scripts/release.py --compose "$RELEASE_TAG"
           cd dist
           archives=( *.tar.gz *.zip )
           test "${#archives[@]}" -eq 6
+          archives+=( compose.yaml )
           sha256sum "${archives[@]}" > checksums.txt
           sha256sum --check checksums.txt
           flags=(--latest=false)

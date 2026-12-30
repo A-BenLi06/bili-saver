@@ -109,6 +109,18 @@ def ensure_unpublished(tag, repository, token, api_url="https://api.github.com")
         raise ReleaseError(f"Release {tag} is already published; use a new version instead of overwriting it")
 
 
+def build_compose(tag, repository, output):
+    image = release_metadata(tag, repository)["tags"][0]
+    template = (ROOT / "deploy" / "compose.release.yaml").read_text(encoding="utf-8")
+    rendered, count = re.subn(r"\$\{BILI_SAVER_IMAGE:[^}]+\}", image, template)
+    if count != 1:
+        raise ReleaseError("Expected one Compose image placeholder")
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / "compose.yaml"
+    target.write_bytes(rendered.encode("utf-8"))
+    return target
+
+
 def build_archive(version, target_os, arch, output):
     validate_version(version)
     output.mkdir(parents=True, exist_ok=True)
@@ -147,6 +159,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--version", type=validate_version, help="Version to inject into a local archive")
+    mode.add_argument("--compose", metavar="TAG", help="Write a version-pinned Compose file")
     mode.add_argument("--check-publish", metavar="TAG", help="Readonly guard against replacing a published release")
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"), help="OWNER/REPOSITORY for publication checks")
     parser.add_argument("--os", choices=("linux", "darwin", "windows"))
@@ -156,7 +169,9 @@ def main():
     if args.version and (not args.os or not args.arch):
         parser.error("--version requires --os and --arch")
     try:
-        if args.check_publish:
+        if args.compose:
+            print(build_compose(args.compose, args.repository, args.output.resolve()))
+        elif args.check_publish:
             ensure_unpublished(args.check_publish, args.repository,
                                os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"),
                                os.environ.get("GITHUB_API_URL", "https://api.github.com"))

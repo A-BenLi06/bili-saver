@@ -56,7 +56,11 @@ After validation, the workflow builds six CGO-free archives:
 
 Each archive contains the executable, `config.example.yaml`, and `README.md`.
 The injected CLI version matches the tag without `v`. Install ffmpeg separately
-for binary installations. A single `checksums.txt` covers all six archives.
+for binary installations. A single `checksums.txt` covers all six archives and the pinned core-only `compose.yaml`.
+The container initializes a missing `/data/config.yaml` only for `serve`. The default
+archive and credentials live under `/data/data/`. Keep the whole bind mount on upgrade.
+Test the published image with a signed-out pull on both target architectures.
+The source-build Compose file in `deploy/` is separate and includes the optional web service.
 
 The core container is published to `ghcr.io/<owner>/<repository>:<tag>` for
 `linux/amd64` and `linux/arm64`, with ffmpeg included. Repository names are
